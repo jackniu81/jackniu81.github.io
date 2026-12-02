@@ -41,6 +41,344 @@
 <div class="wrap">
   <a class="top-link" href="index.html">← 返回索引</a>
 <h1>React 常见面试题 123 道（附答案，2026-09 更新）</h1>
+<hr>
+<h2>读代码：Console 输出与执行顺序</h2>
+<h3>A1. 以下组件首次渲染时，console 输出顺序是什么？</h3>
+<pre><code class="language-tsx">function Child() {
+  console.log(&#39;Child render&#39;);
+  useEffect(() =&gt; {
+    console.log(&#39;Child useEffect&#39;);
+  }, []);
+  return &lt;div&gt;Child&lt;/div&gt;;
+}
+
+function Parent() {
+  console.log(&#39;Parent render&#39;);
+  useEffect(() =&gt; {
+    console.log(&#39;Parent useEffect&#39;);
+  }, []);
+  return (
+    &lt;div&gt;
+      &lt;Child /&gt;
+      &lt;span&gt;{console.log(&#39;Parent JSX eval&#39;)}&lt;/span&gt;
+    &lt;/div&gt;
+  );
+}
+</code></pre>
+<p><strong>答案：</strong></p>
+<pre><code>Parent render
+Parent JSX eval
+Child render
+Child useEffect
+Parent useEffect
+</code></pre>
+<p>解析：</p>
+<ol>
+<li>React 先渲染 Parent 函数体（<code>Parent render</code>），JSX 中 <code>{console.log(...)}</code> 在创建元素时立即执行（<code>Parent JSX eval</code>）</li>
+<li>渲染子组件 Child（<code>Child render</code>）</li>
+<li>渲染阶段全部完成后进入提交（DOM 已更新），effect 按从子到父的顺序执行：先 <code>Child useEffect</code>，再 <code>Parent useEffect</code></li>
+</ol>
+<hr>
+<h3>A2. 多次 setState 在同一事件中如何批量处理？输出什么？</h3>
+<pre><code class="language-tsx">function Counter() {
+  const [count, setCount] = useState(0);
+
+  function handleClick() {
+    setCount(count + 1);
+    setCount(count + 1);
+    setCount(count + 1);
+    console.log(&#39;during handler:&#39;, count);
+  }
+
+  useEffect(() =&gt; {
+    console.log(&#39;after render:&#39;, count);
+  });
+
+  return &lt;button onClick={handleClick}&gt;{count}&lt;/button&gt;;
+}
+</code></pre>
+<p><strong>答案（React 18，StrictMode 关闭）：</strong></p>
+<pre><code>during handler: 0
+after render: 1
+</code></pre>
+<p>解析：</p>
+<ul>
+<li><code>count</code> 是当前渲染闭包捕获的值，始终为 <code>0</code></li>
+<li>三次 <code>setCount(count + 1)</code> 等价于三次 <code>setCount(0 + 1)</code> = <code>setCount(1)</code>，React 批量更新取最终值 <code>1</code></li>
+<li>如果在事件函数中直接 <code>console.log(count)</code> 读到的仍是本次渲染的旧值 <code>0</code></li>
+</ul>
+<p><strong>React 19 呢？</strong></p>
+<p>输出与 React 18 <strong>完全一致</strong>：</p>
+<pre><code>during handler: 0
+after render: 1
+</code></pre>
+<p>解析：自动批处理（automatic batching）从 React 18 起就是稳定基线，React 19 没有改动 setState 的闭包语义和队列合并规则。<code>count + 1</code> 依旧读闭包旧值，三次合并为 <code>setCount(1)</code>，渲染一次得 <code>1</code>。所以「React 19 会不会让多次 setState 变成 3？」是一个常见误区——不会。</p>
+<p><strong>StrictMode 打开呢？（开发环境）</strong></p>
+<p>StrictMode 不会改变点击后的结果，但会<strong>在首次挂载时多打印一次 <code>after render</code></strong>：</p>
+<pre><code>after render: 0     // 挂载
+after render: 0     // StrictMode 模拟卸载→重新挂载，effect 再次 setup
+--- 用户点击后 ---
+during handler: 0
+after render: 1
+</code></pre>
+<p>解析：</p>
+<ul>
+<li><strong>事件处理函数不会被双调用</strong>：<code>handleClick</code> 里的三次 <code>setCount</code> 和 <code>console.log(&#39;during handler&#39;)</code> 只执行一次，所以点击结果仍是 <code>during handler: 0</code> / <code>after render: 1</code>，与是否开 StrictMode 无关。</li>
+<li><strong>被双调用的是渲染函数体、state 初始化器，以及 effect 的 setup/cleanup</strong>：React 18+ 的 StrictMode 在 dev 下会「挂载→模拟卸载→再挂载」，因此这个无依赖数组的 <code>useEffect</code> 在首次挂载时会打印两次 <code>after render: 0</code>（即使没有 cleanup 函数，setup 仍会重跑一次）。</li>
+<li>生产构建中 StrictMode 完全不生效，不会出现这条重复日志。</li>
+</ul>
+<blockquote>
+<p>一句话记忆：<strong>StrictMode 只影响「挂载阶段的渲染/effect」，不影响「事件回调里的 setState 行为」；React 18 与 19 在这道题的点击结果上没有任何区别。</strong></p>
+</blockquote>
+<hr>
+<h3>A3. 使用函数式更新，输出什么？</h3>
+<pre><code class="language-tsx">function Counter() {
+  const [count, setCount] = useState(0);
+
+  function handleClick() {
+    setCount(prev =&gt; prev + 1);
+    setCount(prev =&gt; prev + 1);
+    setCount(prev =&gt; prev + 1);
+  }
+
+  useEffect(() =&gt; {
+    console.log(&#39;render count:&#39;, count);
+  });
+
+  return &lt;button onClick={handleClick}&gt;{count}&lt;/button&gt;;
+}
+</code></pre>
+<p><strong>答案：</strong></p>
+<pre><code>render count: 3
+</code></pre>
+<p>解析：函数式更新 <code>prev =&gt; prev + 1</code> 会串行执行，每个 <code>prev</code> 拿到前一次更新的结果：0→1→2→3，一次批量渲染后输出 <code>3</code>。</p>
+<hr>
+<h3>A4. 异步回调中 setState，输出什么？</h3>
+<pre><code class="language-tsx">function AsyncDemo() {
+  const [count, setCount] = useState(0);
+
+  useEffect(() =&gt; {
+    console.log(&#39;effect start, count =&#39;, count);
+    setTimeout(() =&gt; {
+      setCount(c =&gt; c + 1);
+      setCount(c =&gt; c + 1);
+      console.log(&#39;inside timeout, count =&#39;, count);
+    }, 100);
+  }, []);
+
+  return &lt;div&gt;{count}&lt;/div&gt;;
+}
+</code></pre>
+<p><strong>答案（React 18）：</strong></p>
+<pre><code>effect start, count = 0
+inside timeout, count = 0
+render count: 2   // 下一次渲染 effect 触发
+</code></pre>
+<p>解析：</p>
+<ul>
+<li><code>inside timeout</code> 中 <code>count</code> 仍是首次渲染闭包的 <code>0</code>（state 不会在 setter 调用后立刻改变）</li>
+<li>React 18 自动批处理对 <code>setTimeout</code> 内的 setState 同样生效，两次函数式更新合并为一次渲染，最终 count = 2</li>
+</ul>
+<hr>
+<h3>A5. 父子组件 state + useEffect 交叉更新顺序？</h3>
+<pre><code class="language-tsx">function Child({ onReady }: { onReady: () =&gt; void }) {
+  const [data, setData] = useState&lt;string | null&gt;(null);
+
+  useEffect(() =&gt; {
+    console.log(&#39;Child effect&#39;);
+    setData(&#39;loaded&#39;);
+  }, []);
+
+  useEffect(() =&gt; {
+    if (data) {
+      console.log(&#39;Child data ready -&gt; call parent&#39;);
+      onReady();
+    }
+  }, [data]);
+
+  return &lt;div&gt;{data}&lt;/div&gt;;
+}
+
+function Parent() {
+  const [childReady, setChildReady] = useState(false);
+
+  console.log(&#39;Parent render, childReady =&#39;, childReady);
+
+  return (
+    &lt;div&gt;
+      &lt;Child onReady={() =&gt; {
+        console.log(&#39;Parent callback&#39;);
+        setChildReady(true);
+      }} /&gt;
+    &lt;/div&gt;
+  );
+}
+</code></pre>
+<p><strong>答案：</strong></p>
+<pre><code>Parent render, childReady = false
+Child effect
+Child data ready -&gt; call parent
+Parent callback
+Parent render, childReady = true
+</code></pre>
+<p>解析：</p>
+<ol>
+<li>首次渲染：Parent 先 render，Child 再 render</li>
+<li>Effect 阶段：Child 的 <code>useEffect([])</code> 先执行 → setData 触发重新渲染 → 第二轮 effect 中 <code>[data]</code> 变化 → 调用 onReady → 父 setState → Parent 重新渲染</li>
+</ol>
+<hr>
+<h3>A6. 经典陷阱：渲染中读 state vs 读 updater 结果</h3>
+<pre><code class="language-tsx">function Trap() {
+  const [num, setNum] = useState(1);
+
+  function handleClick() {
+    setNum(num + 1);      // setNum(2)
+    setNum(num + 1);      // setNum(2) ← 还是用闭包中的 num=1
+    console.log(&#39;A:&#39;, num); // ?
+
+    setNum(n =&gt; n + 1);   // 基于最新值: 2→3
+    setNum(n =&gt; n + 1);   // 3→4
+    console.log(&#39;B:&#39;, num); // ?
+  }
+
+  return &lt;button onClick={handleClick}&gt;{num}&lt;/button&gt;;
+}
+</code></pre>
+<p><strong>答案：</strong></p>
+<pre><code>A: 1
+B: 1
+</code></pre>
+<p>渲染后 <code>num</code> 显示为 <strong>4</strong>。</p>
+<p>解析：<code>console.log</code> 读的是当前渲染闭包里的 <code>num</code>（始终 1）；而 React 队列中前两次 <code>setNum(2)</code> 合并为 2，后面两次函数式更新接着变为 3、4。</p>
+<hr>
+<h3>A7. 常见 useEffect 请求 API 写法及 cleanup</h3>
+<pre><code class="language-tsx">function UserProfile({ userId }: { userId: number }) {
+  const [user, setUser] = useState&lt;User | null&gt;(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState&lt;string | null&gt;(null);
+
+  useEffect(() =&gt; {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+
+    fetch(`/api/users/${userId}`, { signal: controller.signal })
+      .then(res =&gt; {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then(data =&gt; {
+        setUser(data);
+        setLoading(false);
+      })
+      .catch(err =&gt; {
+        if (err.name !== &#39;AbortError&#39;) {
+          setError(err.message);
+          setLoading(false);
+        }
+      });
+
+    return () =&gt; controller.abort();
+  }, [userId]);
+
+  if (loading) return &lt;Spin /&gt;;
+  if (error) return &lt;Error msg={error} /&gt;;
+  return &lt;div&gt;{user?.name}&lt;/div&gt;;
+}
+</code></pre>
+<p><strong>面试常问：</strong></p>
+<ol>
+<li><strong>为什么用 AbortController？</strong> → 防止组件卸载或 userId 快速切换时竞态（旧请求覆盖新结果）</li>
+<li><strong>为什么把 loading/error 在 effect 开头重置？</strong> → 否则切换 userId 后仍显示上一次的状态</li>
+<li><strong>StrictMode 下会请求两次吗？</strong> → 开发环境会（mount→unmount→remount），cleanup 中 abort 保证第一次被取消，不会导致状态异常</li>
+<li><strong>如果不用 then/catch 而用 async/await？</strong> → 等价写法但需要把 async 函数定义在 effect 内部再调用，因为 useEffect 的回调本身不能是 async（返回值会被 React 当作 cleanup 函数）</li>
+</ol>
+<pre><code class="language-tsx">useEffect(() =&gt; {
+  async function load() {
+    const res = await fetch(...);
+    // ...
+  }
+  load();
+  return () =&gt; controller.abort();
+}, [userId]);
+</code></pre>
+<hr>
+<h3>A8. 条件渲染 + useEffect 执行次数</h3>
+<pre><code class="language-tsx">function Toggle() {
+  const [show, setShow] = useState(false);
+  const [count, setCount] = useState(0);
+
+  useEffect(() =&gt; {
+    console.log(&#39;effect runs, count =&#39;, count);
+  }, [count &gt; 2]); // 依赖的是 boolean
+
+  return (
+    &lt;button onClick={() =&gt; setCount(c =&gt; c + 1)}&gt;
+      {count}
+    &lt;/button&gt;
+  );
+}
+</code></pre>
+<p><strong>答案：</strong></p>
+<pre><code>effect runs, count = 0   // 首次挂载
+// 点击1: count=1, count&gt;2 仍 false → 不触发
+// 点击2: count=2, count&gt;2 仍 false → 不触发
+// 点击3: count=3, count&gt;2 变为 true → 触发
+effect runs, count = 3
+// 点击4,5... 仍 true → 不触发
+</code></pre>
+<p>解析：<code>useEffect</code> 使用 <code>Object.is</code> 浅比较依赖项；<code>count &gt; 2</code> 结果是布尔值，只有 false→true 的那一刻才重新执行 effect。</p>
+<hr>
+<h3>A9. ref + state 混合，输出什么？</h3>
+<pre><code class="language-tsx">function RefVsState() {
+  const [state, setState] = useState(0);
+  const ref = useRef(0);
+
+  function handleClick() {
+    setState(s =&gt; s + 1);
+    ref.current += 1;
+    console.log(&#39;state:&#39;, state, &#39;ref:&#39;, ref.current);
+  }
+
+  return &lt;button onClick={handleClick}&gt;click&lt;/button&gt;;
+}
+</code></pre>
+<p><strong>答案（连续点击 3 次）：</strong></p>
+<pre><code>第1次: state: 0, ref: 1
+第2次: state: 1, ref: 2
+第3次: state: 2, ref: 3
+</code></pre>
+<p>解析：</p>
+<ul>
+<li><code>state</code> 是当前渲染闭包快照，handleClick 被调用时 <code>state</code> 还是上一次渲染的值</li>
+<li><code>ref.current</code> 是可变对象属性，修改后立即可读到最新值，且不会触发重新渲染</li>
+</ul>
+<hr>
+<h3>A10. 多个 useEffect + useLayoutEffect 执行顺序</h3>
+<pre><code class="language-tsx">function Order() {
+  useEffect(() =&gt; { console.log(&#39;effect 1&#39;); }, []);
+  useLayoutEffect(() =&gt; { console.log(&#39;layout 1&#39;); }, []);
+  useEffect(() =&gt; { console.log(&#39;effect 2&#39;); }, []);
+  useLayoutEffect(() =&gt; { console.log(&#39;layout 2&#39;); }, []);
+
+  console.log(&#39;render&#39;);
+  return &lt;div&gt;hello&lt;/div&gt;;
+}
+</code></pre>
+<p><strong>答案：</strong></p>
+<pre><code>render
+layout 1
+layout 2
+effect 1
+effect 2
+</code></pre>
+<p>解析：</p>
+<ol>
+<li><code>render</code> 在渲染阶段执行</li>
+<li>DOM 提交后、浏览器重绘前，所有 <code>useLayoutEffect</code> <strong>按声明顺序</strong>同步执行</li>
+<li>浏览器重绘后，所有 <code>useEffect</code> <strong>按声明顺序</strong>异步执行</li>
+</ol>
+<hr>
 <h2>1. 什么是 React？</h2>
 <p><strong>答案：</strong>
 React 是一个用于构建用户界面的 JavaScript 库，核心思想是组件化开发和声明式编程。它通过虚拟 DOM 提升更新效率，常用于构建单页应用。</p>
