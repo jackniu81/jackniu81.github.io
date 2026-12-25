@@ -132,12 +132,16 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">113</span>
+          <span class="site-state-item-count">114</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">categories</span>
+      </div>
       <div class="site-state-item site-state-tags">
-        <span class="site-state-item-count">52</span>
+        <span class="site-state-item-count">56</span>
         <span class="site-state-item-name">tags</span>
       </div>
   </nav>
@@ -154,6 +158,102 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2025/08/03/Algorithm-Container-With-Most-Water/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Jack">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Jack N @ GitHub">
+      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Jack N @ GitHub">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2025/08/03/Algorithm-Container-With-Most-Water/" class="post-title-link" itemprop="url">算法 - 盛最多水的容器</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2025-08-03 14:01:20" itemprop="dateCreated datePublished" datetime="2025-08-03T14:01:20+08:00">2025-08-03</time>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h1 id="1-题目"><a href="#1-题目" class="headerlink" title="1. 题目"></a>1. 题目</h1><p>给定一个长度为 n 的整数数组 <code>height</code>，第 i 条线的两个端点是 <code>(i, 0)</code> 和 <code>(i, height[i])</code>。</p>
+<p>找出其中的两条线，使得它们与 x 轴共同构成的容器可以容纳最多的水，返回容器可以储存的最大水量。</p>
+<p>说明：你不能倾斜容器。</p>
+<p>示例:</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">输入: [1,8,6,2,5,4,8,3,7]</span><br><span class="line">输出: 49</span><br><span class="line">解释: 选择第 2 条线(height=8)和第 9 条线(height=7)，</span><br><span class="line">     宽度 = 9 - 2 = 7，高度取较短板 min(8,7) = 7，面积 = 7 * 7 = 49。</span><br></pre></td></tr></table></figure>
+
+<h1 id="2-解题思路"><a href="#2-解题思路" class="headerlink" title="2. 解题思路"></a>2. 解题思路</h1><h2 id="2-1-暴力法（不可取）"><a href="#2-1-暴力法（不可取）" class="headerlink" title="2.1 暴力法（不可取）"></a>2.1 暴力法（不可取）</h2><p>枚举所有左右边界对 <code>(i, j)</code>，计算 <code>(j - i) * min(height[i], height[j])</code>，时间复杂度 O(n²)，面试中只作为铺垫。</p>
+<h2 id="2-2-对撞双指针（最优）"><a href="#2-2-对撞双指针（最优）" class="headerlink" title="2.2 对撞双指针（最优）"></a>2.2 对撞双指针（最优）</h2><p>从最宽区间开始，左右指针 <code>l = 0</code>、<code>r = n - 1</code>，每步计算当前面积并更新最大值，然后<strong>移动较短的那一边</strong>：</p>
+<ul>
+<li>容器高度由短板决定。若 <code>height[l] &lt; height[r]</code>，则所有以 l 为左边、右边界在 <code>(l, r)</code> 之间的方案，宽度更小且高度不会超过 <code>height[l]</code>，必然不如当前解——所以可以直接排除 l，令 <code>l++</code>。</li>
+<li>反过来移动长板则可能错过更优解，这是正确性的关键。</li>
+<li>相等时移动任意一边均可。</li>
+</ul>
+<p>每一步排除一个不可能的边界，n-1 步内完成。</p>
+<ul>
+<li>时间复杂度：O(n)</li>
+<li>空间复杂度：O(1)</li>
+</ul>
+<h1 id="3-TypeScript-实现"><a href="#3-TypeScript-实现" class="headerlink" title="3. TypeScript 实现"></a>3. TypeScript 实现</h1><figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">function</span> <span class="title function_">maxArea</span>(<span class="params"><span class="attr">height</span>: <span class="built_in">number</span>[]</span>): <span class="built_in">number</span> &#123;</span><br><span class="line">    <span class="keyword">let</span> l = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">let</span> r = height.<span class="property">length</span> - <span class="number">1</span>;</span><br><span class="line">    <span class="keyword">let</span> best = <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">while</span> (l &lt; r) &#123;</span><br><span class="line">        <span class="keyword">const</span> h = <span class="title class_">Math</span>.<span class="title function_">min</span>(height[l], height[r]);</span><br><span class="line">        best = <span class="title class_">Math</span>.<span class="title function_">max</span>(best, h * (r - l));</span><br><span class="line"></span><br><span class="line">        <span class="comment">// 移动较短的一边，才可能找到更大的面积</span></span><br><span class="line">        <span class="keyword">if</span> (height[l] &lt; height[r]) &#123;</span><br><span class="line">            l++;</span><br><span class="line">        &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">            r--;</span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> best;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">log</span>(<span class="title function_">maxArea</span>([<span class="number">1</span>, <span class="number">8</span>, <span class="number">6</span>, <span class="number">2</span>, <span class="number">5</span>, <span class="number">4</span>, <span class="number">8</span>, <span class="number">3</span>, <span class="number">7</span>])); <span class="comment">// 49</span></span><br></pre></td></tr></table></figure>
+
+<h1 id="4-面试延伸"><a href="#4-面试延伸" class="headerlink" title="4. 面试延伸"></a>4. 面试延伸</h1><ul>
+<li><strong>为什么移动短板？</strong> 反证法：移动长板后宽度必减小，而高度受短板限制不会增大，面积只可能变小；移动短板则高度有可能提升，值得一试。</li>
+<li>双指针家族对照：<a href="https://jackniu81.github.io/tags/%E7%AE%97%E6%B3%95/">两数之和 II</a>、三数之和、接雨水都用到了对撞指针思想。</li>
+<li>常见追问：如果要求输出是哪两条线，只需在更新 <code>best</code> 时记录 <code>l</code>、<code>r</code> 即可。</li>
+</ul>
+<blockquote>
+<p>难度：中等 | LeetCode 11 | 对撞双指针经典题</p>
+</blockquote>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -1061,102 +1161,6 @@
 </ul>
 <blockquote>
 <p>难度：中等 | LeetCode 200 题 | DFS&#x2F;BFS 网格模板</p>
-</blockquote>
-
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2024/10/29/Algorithm-Longest-Palindromic-Substring/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Jack">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Jack N @ GitHub">
-      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Jack N @ GitHub">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2024/10/29/Algorithm-Longest-Palindromic-Substring/" class="post-title-link" itemprop="url">算法 - 最长回文子串（中心扩散法）</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2024-10-29 10:47:33" itemprop="dateCreated datePublished" datetime="2024-10-29T10:47:33+08:00">2024-10-29</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h1 id="1-题目"><a href="#1-题目" class="headerlink" title="1. 题目"></a>1. 题目</h1><p>给你一个字符串 <code>s</code>，找到其中最长的<strong>回文子串</strong>。回文指正读反读都一样。</p>
-<p>示例:</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">输入: s = &quot;babad&quot;</span><br><span class="line">输出: &quot;bab&quot;（&quot;aba&quot; 同样是合法答案）</span><br><span class="line"></span><br><span class="line">输入: s = &quot;cbbd&quot;</span><br><span class="line">输出: &quot;bb&quot;</span><br></pre></td></tr></table></figure>
-
-<h1 id="2-解题思路"><a href="#2-解题思路" class="headerlink" title="2. 解题思路"></a>2. 解题思路</h1><h2 id="2-1-中心扩散（推荐，直观且高效）"><a href="#2-1-中心扩散（推荐，直观且高效）" class="headerlink" title="2.1 中心扩散（推荐，直观且高效）"></a>2.1 中心扩散（推荐，直观且高效）</h2><p>回文串一定围绕某个「中心」对称展开。长度为 n 的字符串共有 <code>2n - 1</code> 个中心：</p>
-<ul>
-<li><code>n</code> 个单字符中心（产生奇数长度回文，如 “aba”）。</li>
-<li><code>n - 1</code> 个双字符间隙中心（产生偶数长度回文，如 “abba”）。</li>
-</ul>
-<p>枚举每个中心，向两边同时扩展直到不再相等，记录最长的一段。每个中心调用一次扩散函数，分别以 <code>i</code>（奇）和 <code>i, i+1</code>（偶）为初始左右指针。</p>
-<ul>
-<li>时间复杂度：<code>O(n²)</code>；空间复杂度：<code>O(1)</code>。</li>
-</ul>
-<h2 id="2-2-动态规划-O-n²-空间"><a href="#2-2-动态规划-O-n²-空间" class="headerlink" title="2.2 动态规划 O(n²) 空间"></a>2.2 动态规划 O(n²) 空间</h2><p><code>dp[i][j]</code> 表示 <code>s[i..j]</code> 是否回文：<code>dp[i][j] = (s[i]===s[j]) &amp;&amp; dp[i+1][j-1]</code>。按长度从小到大填表。空间更大，思路清晰可作为对照。</p>
-<blockquote>
-<p>存在 <code>O(n)</code> 的 Manacher 算法，面试一般不要求手写，能提名字并说明它是「利用已知回文的对称性避免重复扩展」即为加分。</p>
-</blockquote>
-<h1 id="3-TypeScript-实现"><a href="#3-TypeScript-实现" class="headerlink" title="3. TypeScript 实现"></a>3. TypeScript 实现</h1><figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">function</span> <span class="title function_">longestPalindrome</span>(<span class="params"><span class="attr">s</span>: <span class="built_in">string</span></span>): <span class="built_in">string</span> &#123;</span><br><span class="line">    <span class="keyword">if</span> (s.<span class="property">length</span> &lt; <span class="number">2</span>) <span class="keyword">return</span> s;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">let</span> start = <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">let</span> maxLen = <span class="number">1</span>;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 从 (left, right) 向两边扩散，返回回文长度</span></span><br><span class="line">    <span class="keyword">function</span> <span class="title function_">expand</span>(<span class="params"><span class="attr">left</span>: <span class="built_in">number</span>, <span class="attr">right</span>: <span class="built_in">number</span></span>): <span class="built_in">number</span> &#123;</span><br><span class="line">        <span class="keyword">while</span> (left &gt;= <span class="number">0</span> &amp;&amp; right &lt; s.<span class="property">length</span> &amp;&amp; s[left] === s[right]) &#123;</span><br><span class="line">            left--;</span><br><span class="line">            right++;</span><br><span class="line">        &#125;</span><br><span class="line">        <span class="keyword">return</span> right - left - <span class="number">1</span>; <span class="comment">// 注意循环退出时各多走了一步</span></span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">for</span> (<span class="keyword">let</span> i = <span class="number">0</span>; i &lt; s.<span class="property">length</span>; i++) &#123;</span><br><span class="line">        <span class="keyword">const</span> oddLen = <span class="title function_">expand</span>(i, i);     <span class="comment">// 奇数中心</span></span><br><span class="line">        <span class="keyword">const</span> evenLen = <span class="title function_">expand</span>(i, i + <span class="number">1</span>); <span class="comment">// 偶数中心</span></span><br><span class="line">        <span class="keyword">const</span> len = <span class="title class_">Math</span>.<span class="title function_">max</span>(oddLen, evenLen);</span><br><span class="line"></span><br><span class="line">        <span class="keyword">if</span> (len &gt; maxLen) &#123;</span><br><span class="line">            maxLen = len;</span><br><span class="line">            <span class="comment">// 由中心反推起点：奇偶统一用这个式子</span></span><br><span class="line">            start = i - <span class="title class_">Math</span>.<span class="title function_">floor</span>((len - <span class="number">1</span>) / <span class="number">2</span>);</span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> s.<span class="title function_">slice</span>(start, start + maxLen);</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">log</span>(<span class="title function_">longestPalindrome</span>(<span class="string">&quot;babad&quot;</span>)); <span class="comment">// &quot;bab&quot; 或 &quot;aba&quot;</span></span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">log</span>(<span class="title function_">longestPalindrome</span>(<span class="string">&quot;cbbd&quot;</span>));  <span class="comment">// &quot;bb&quot;</span></span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">log</span>(<span class="title function_">longestPalindrome</span>(<span class="string">&quot;a&quot;</span>));     <span class="comment">// &quot;a&quot;</span></span><br></pre></td></tr></table></figure>
-
-<h1 id="4-面试延伸"><a href="#4-面试延伸" class="headerlink" title="4. 面试延伸"></a>4. 面试延伸</h1><ul>
-<li><strong>起点公式 <code>i - (len-1)/2</code> 是易错点</strong>：奇偶都适用，因为 <code>(len-1)/2</code> 向下取整正好覆盖两种中心的偏移差异。</li>
-<li><strong>最长回文子序列（516）</strong>：子序列可不连续，转成「s 与 reverse(s) 的 LCS」或区间 DP <code>dp[i][j]</code>，别和本题混淆。</li>
-<li><strong>Manacher</strong>：把 O(n²) 优化到 O(n)，核心是维护「右边界最大的回文」及其对称中心，复用已知信息。</li>
-<li>字符串匹配类（回文、子串、子序列）先问自己：中心？双指针？区间 DP？——建立这三选一的直觉。</li>
-</ul>
-<blockquote>
-<p>难度：中等 | LeetCode 5 题 | 中心扩散模板</p>
 </blockquote>
 
       

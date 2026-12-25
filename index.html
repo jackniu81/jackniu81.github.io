@@ -132,12 +132,16 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">113</span>
+          <span class="site-state-item-count">114</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
+      <div class="site-state-item site-state-categories">
+        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-name">categories</span>
+      </div>
       <div class="site-state-item site-state-tags">
-        <span class="site-state-item-count">52</span>
+        <span class="site-state-item-count">56</span>
         <span class="site-state-item-name">tags</span>
       </div>
   </nav>
@@ -154,6 +158,506 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2026/12/25/langgraph-multi-agent-collaboration/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Jack">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Jack N @ GitHub">
+      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Jack N @ GitHub">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/12/25/langgraph-multi-agent-collaboration/" class="post-title-link" itemprop="url">LangGraph 多 Agent 协作机制：Subagent、Subgraph、Handoff 等 8 种方式</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-12-25 15:22:00" itemprop="dateCreated datePublished" datetime="2026-12-25T15:22:00+08:00">2026-12-25</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/AI/" itemprop="url" rel="index"><span itemprop="name">AI</span></a>
+        </span>
+          , 
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/AI/Agent/" itemprop="url" rel="index"><span itemprop="name">Agent</span></a>
+        </span>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h1 id="LangGraph-多-Agent-协作机制：Subagent、Subgraph、Handoff-等-8-种方式"><a href="#LangGraph-多-Agent-协作机制：Subagent、Subgraph、Handoff-等-8-种方式" class="headerlink" title="LangGraph 多 Agent 协作机制：Subagent、Subgraph、Handoff 等 8 种方式"></a>LangGraph 多 Agent 协作机制：Subagent、Subgraph、Handoff 等 8 种方式</h1><p>上一篇介绍了 LangGraph 中常见的 6 种多 Agent 编排架构，解决的是一个问题：<strong>多个 Agent 应该如何组织和调度？</strong></p>
+<p>架构确定之后，还有一个更具体的问题：</p>
+<p>Agent 之间到底怎么配合？</p>
+<p>例如，一个旅游规划 Agent，可能包含天气、酒店、景点和美食几个专业 Agent。</p>
+<p>它们之间可以有不同的协作方式：</p>
+<ul>
+<li>主 Agent 把任务交给子 Agent，自己负责最终结果。</li>
+<li>一个 Agent 把另一个 Agent 当作工具调用。</li>
+<li>一个 Agent 直接把控制权交给另一个 Agent。</li>
+<li>多个 Agent 同时执行不同任务，最后汇总结果。</li>
+<li>多个 Agent 通过共享状态交换信息。</li>
+</ul>
+<p>这些都属于 Multi-Agent 的协作机制（Collaboration Patterns）。</p>
+<p>本文介绍 8 种常见方式：Subagent、Subgraph、Handoff、Agent-as-Tool、Shared State、Parallelization、Map-Reduce 和 Pipeline。</p>
+<p><img src="/img/2026/langgraph-2026" alt="LangGraph 多 Agent 协作机制：Subagent、Subgraph、Handoff 等 8 种方式"></p>
+<h2 id="一、Subagent：子-Agent"><a href="#一、Subagent：子-Agent" class="headerlink" title="一、Subagent：子 Agent"></a>一、Subagent：子 Agent</h2><p>Subagent 是多 Agent 系统中非常常见的一种协作方式。</p>
+<p>简单理解，就是一个主 Agent 把部分任务委托给专业 Agent，自己继续负责整体流程。</p>
+<p>例如，一个旅游规划 Agent：</p>
+<ul>
+<li>主 Agent：负责理解用户需求，规划整体行程。</li>
+<li>Weather Agent：负责查询天气。</li>
+<li>Hotel Agent：负责推荐酒店。</li>
+<li>Attraction Agent：负责推荐景点。</li>
+</ul>
+<p>执行过程：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line">      用户</span><br><span class="line">       |</span><br><span class="line">       v</span><br><span class="line">   主 Agent</span><br><span class="line">       |</span><br><span class="line">  分配专业任务</span><br><span class="line">   /    |    \</span><br><span class="line">  v     v     v</span><br><span class="line">天气   酒店   景点</span><br><span class="line">Agent  Agent  Agent</span><br><span class="line">   \    |    /</span><br><span class="line">    \   |   /</span><br><span class="line">       v</span><br><span class="line">    主 Agent</span><br><span class="line">       |</span><br><span class="line">       v</span><br><span class="line">    整合结果</span><br><span class="line">       |</span><br><span class="line">       v</span><br><span class="line">     返回用户</span><br></pre></td></tr></table></figure>
+
+<p>主 Agent 不需要自己处理所有细节，只需要把专业任务交给对应的 Subagent，再根据返回结果继续执行。</p>
+<p>例如用户说：</p>
+<blockquote>
+<p>帮我规划一个北京三日游，推荐景点和酒店，同时考虑天气。</p>
+</blockquote>
+<p>主 Agent 可以分别调用天气、景点和酒店 Agent，最后生成完整攻略。</p>
+<p><strong>特点：</strong></p>
+<ul>
+<li>每个 Agent 职责明确，Prompt 可以独立维护。</li>
+<li>主 Agent 保留整体任务的控制权。</li>
+<li>子 Agent 可以专注于自己的专业领域。</li>
+<li>主 Agent 可以根据子 Agent 的返回结果决定下一步。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>一个主 Agent 需要调用多个专业 Agent，但又希望统一管理任务流程的场景。</p>
+<p>例如智能客服、旅游规划、企业知识助手。</p>
+<h2 id="二、Subgraph：子图"><a href="#二、Subgraph：子图" class="headerlink" title="二、Subgraph：子图"></a>二、Subgraph：子图</h2><p>Subgraph 和 Subagent 容易被放在一起讨论，但它们并不是同一个概念。</p>
+<p>Subagent 强调的是 Agent 之间的任务委托关系。</p>
+<p>Subgraph 强调的是工作流的封装与复用。</p>
+<p>在 LangGraph 中，可以把一组节点、边和状态封装成一个独立的 Graph，然后将它作为另一个 Graph 的节点使用。</p>
+<p>例如，一个旅游规划系统：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">        主 Graph</span><br><span class="line">           |</span><br><span class="line">  +--------+--------+</span><br><span class="line">  |        |        |</span><br><span class="line">  v        v        v</span><br><span class="line">天气     酒店     行程规划</span><br><span class="line">Subgraph Subgraph Subgraph</span><br><span class="line">  |        |        |</span><br><span class="line">  v        v        v</span><br><span class="line">查询天气  查询酒店  景点推荐</span><br><span class="line">                    |</span><br><span class="line">                   美食推荐</span><br><span class="line">                    |</span><br><span class="line">                   交通规划</span><br></pre></td></tr></table></figure>
+
+<p>这里的天气、酒店和行程规划都可以是独立的 Subgraph。</p>
+<p>其中，行程规划 Subgraph 内部还可以包含多个节点，甚至可以有自己的 Agent。</p>
+<p><strong>Subgraph 的几个特点：</strong></p>
+<ul>
+<li>可以把复杂流程封装成一个独立模块。</li>
+<li>可以复用已有的 Graph。</li>
+<li>子图可以有自己的 State。</li>
+<li>可以根据需要与父图共享部分状态。</li>
+</ul>
+<p>LangGraph 中，父图和子图的状态管理有两种常见方式：</p>
+<ol>
+<li>共享状态：父图和子图使用兼容的 State Schema。</li>
+<li>独立状态：子图使用自己的 State，由父图节点负责输入和输出转换。</li>
+</ol>
+<p><strong>适合场景：</strong></p>
+<p>复杂业务拆分、工作流模块化、多个项目复用相同的业务流程。</p>
+<p>例如：将用户认证、订单处理、知识检索分别封装成独立子图。</p>
+<h2 id="三、Handoff：控制权交接"><a href="#三、Handoff：控制权交接" class="headerlink" title="三、Handoff：控制权交接"></a>三、Handoff：控制权交接</h2><p>Handoff 是 Agent 协作中一个很重要的机制。</p>
+<p>它解决的问题是：</p>
+<p><strong>当前 Agent 处理不了某个任务时，如何把控制权交给另一个 Agent？</strong></p>
+<p>例如智能客服：</p>
+<ul>
+<li>Order Agent：负责订单。</li>
+<li>Logistics Agent：负责物流。</li>
+<li>Refund Agent：负责退款。</li>
+</ul>
+<p>用户先咨询订单：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line">用户</span><br><span class="line"> |</span><br><span class="line"> v</span><br><span class="line">Order Agent</span><br><span class="line"> |</span><br><span class="line"> | 发现用户实际想查询物流</span><br><span class="line"> v</span><br><span class="line">Logistics Agent</span><br><span class="line"> |</span><br><span class="line"> | 发现包裹丢失，需要退款</span><br><span class="line"> v</span><br><span class="line">Refund Agent</span><br><span class="line"> |</span><br><span class="line"> v</span><br><span class="line">返回处理结果</span><br></pre></td></tr></table></figure>
+
+<p>这里的关键不是简单地调用另一个 Agent，而是发生了控制权转移。</p>
+<p>Order Agent 将任务交给 Logistics Agent 后，后续流程由 Logistics Agent 接管。</p>
+<p>在 LangGraph 中，通常可以使用 Command 实现这种控制流转。</p>
+<p>例如：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> langgraph.types <span class="keyword">import</span> Command</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">order_agent</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">return</span> Command(</span><br><span class="line">        goto=<span class="string">&quot;logistics_agent&quot;</span>,</span><br><span class="line">        update=&#123;</span><br><span class="line">            <span class="string">&quot;current_task&quot;</span>: <span class="string">&quot;查询订单物流&quot;</span></span><br><span class="line">        &#125;</span><br><span class="line">    )</span><br></pre></td></tr></table></figure>
+
+<p>这里的 <code>goto</code> 指定下一个执行节点，<code>update</code> 更新图状态。</p>
+<p>实际实现时，还需要根据具体架构配置节点和状态。</p>
+<p><strong>Handoff 的特点：</strong></p>
+<ul>
+<li>当前 Agent 可以主动将任务交给其他 Agent。</li>
+<li>控制权发生转移，而不是简单返回一个工具结果。</li>
+<li>可以根据业务情况动态选择下一个 Agent。</li>
+<li>适合多轮、跨领域的任务处理。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>智能客服、个人助理、多专业领域协作等。</p>
+<p>需要注意：Handoff 是一种协作与控制流模式，Command 是 LangGraph 中实现控制跳转的机制，两者不是同一个层级的概念。</p>
+<h2 id="四、Agent-as-Tool：将-Agent-封装成工具"><a href="#四、Agent-as-Tool：将-Agent-封装成工具" class="headerlink" title="四、Agent-as-Tool：将 Agent 封装成工具"></a>四、Agent-as-Tool：将 Agent 封装成工具</h2><p>这种方式可以理解为：</p>
+<p><strong>把一个专业 Agent 包装成 Tool，让其他 Agent 像调用普通工具一样调用它。</strong></p>
+<p>例如旅游规划系统：</p>
+<ul>
+<li>主 Agent：负责旅游规划。</li>
+<li>天气 Agent：负责天气查询。</li>
+<li>景点 Agent：负责景点推荐。</li>
+<li>酒店 Agent：负责酒店查询。</li>
+</ul>
+<p>对于主 Agent 来说，天气、景点和酒店 Agent 都是可调用的工具。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br></pre></td><td class="code"><pre><span class="line">       用户</span><br><span class="line">        |</span><br><span class="line">        v</span><br><span class="line">     主 Agent</span><br><span class="line">        |</span><br><span class="line">   Tool Calling</span><br><span class="line">   /    |    \</span><br><span class="line">  v     v     v</span><br><span class="line">天气   景点   酒店</span><br><span class="line">Agent  Agent  Agent</span><br><span class="line">  |     |      |</span><br><span class="line">  v     v      v</span><br><span class="line">返回结果 返回结果 返回结果</span><br><span class="line">   \     |     /</span><br><span class="line">    \    |    /</span><br><span class="line">       v</span><br><span class="line">     主 Agent</span><br><span class="line">        |</span><br><span class="line">        v</span><br><span class="line">     最终结果</span><br></pre></td></tr></table></figure>
+
+<p>例如：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> langchain_core.tools <span class="keyword">import</span> tool</span><br><span class="line"></span><br><span class="line"><span class="meta">@tool</span></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">weather_agent_tool</span>(<span class="params">city: <span class="built_in">str</span></span>) -&gt; <span class="built_in">str</span>:</span><br><span class="line">    <span class="string">&quot;&quot;&quot;查询指定城市的天气信息&quot;&quot;&quot;</span></span><br><span class="line">    result = weather_agent.invoke(&#123;</span><br><span class="line">        <span class="string">&quot;messages&quot;</span>: [</span><br><span class="line">            &#123;<span class="string">&quot;role&quot;</span>: <span class="string">&quot;user&quot;</span>, <span class="string">&quot;content&quot;</span>: <span class="string">f&quot;查询<span class="subst">&#123;city&#125;</span>的天气&quot;</span>&#125;</span><br><span class="line">        ]</span><br><span class="line">    &#125;)</span><br><span class="line">    <span class="keyword">return</span> result[<span class="string">&quot;messages&quot;</span>][-<span class="number">1</span>].content</span><br></pre></td></tr></table></figure>
+
+<p>主 Agent 可以通过 Tool Calling 决定是否调用这个工具。</p>
+<p>这里有一个容易混淆的地方：</p>
+<p>普通 Tool 通常执行一个明确的功能，而 Agent-as-Tool 背后可以包含自己的 LLM、Prompt、工具和执行流程。</p>
+<p>因此，Agent-as-Tool 可以让主 Agent 复用一个相对独立的专业能力。</p>
+<p><strong>优点：</strong></p>
+<ul>
+<li>主 Agent 不需要了解子 Agent 的内部实现。</li>
+<li>子 Agent 可以独立维护和升级。</li>
+<li>可以统一使用 Tool Calling 的调用方式。</li>
+<li>子 Agent 的执行细节可以对主 Agent 隐藏。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>主 Agent 需要调用多个独立的专业能力，但不需要直接控制它们内部的执行流程。</p>
+<h2 id="五、Shared-State：共享状态"><a href="#五、Shared-State：共享状态" class="headerlink" title="五、Shared State：共享状态"></a>五、Shared State：共享状态</h2><p>前面介绍的几种方式，主要关注 Agent 之间如何调用和交接。</p>
+<p>Shared State 关注的是另一个问题：</p>
+<p><strong>多个 Agent 如何共享执行过程中的信息？</strong></p>
+<p>例如一个旅游规划系统：</p>
+<p>用户提出：</p>
+<blockquote>
+<p>帮我规划一次上海三日游，预算 5000 元。</p>
+</blockquote>
+<p>主 Agent 提取出基础信息：</p>
+<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;destination&quot;</span><span class="punctuation">:</span> <span class="string">&quot;上海&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;duration&quot;</span><span class="punctuation">:</span> <span class="number">3</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;budget&quot;</span><span class="punctuation">:</span> <span class="number">5000</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;weather&quot;</span><span class="punctuation">:</span> <span class="literal"><span class="keyword">null</span></span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;hotels&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;attractions&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;itinerary&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="punctuation">]</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
+
+<p>接下来：</p>
+<ul>
+<li>Weather Agent 更新天气信息。</li>
+<li>Hotel Agent 更新酒店信息。</li>
+<li>Attraction Agent 更新景点信息。</li>
+<li>Planning Agent 根据已有信息生成行程。</li>
+</ul>
+<p>这些 Agent 可以通过共享 State 交换数据。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line">       Shared State</span><br><span class="line">            |</span><br><span class="line">  +---------+---------+</span><br><span class="line">  |         |         |</span><br><span class="line">  v         v         v</span><br><span class="line">天气Agent  酒店Agent  景点Agent</span><br><span class="line">  |         |         |</span><br><span class="line">  +---------+---------+</span><br><span class="line">            |</span><br><span class="line">            v</span><br><span class="line">        更新 State</span><br><span class="line">            |</span><br><span class="line">            v</span><br><span class="line">        行程规划Agent</span><br><span class="line">            |</span><br><span class="line">            v</span><br><span class="line">          最终结果</span><br></pre></td></tr></table></figure>
+
+<p>在 LangGraph 中，State 是整个 Graph 执行过程中非常重要的组成部分。</p>
+<p>例如：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> typing <span class="keyword">import</span> TypedDict</span><br><span class="line"></span><br><span class="line"><span class="keyword">class</span> <span class="title class_">TravelState</span>(<span class="title class_ inherited__">TypedDict</span>):</span><br><span class="line">    destination: <span class="built_in">str</span></span><br><span class="line">    duration: <span class="built_in">int</span></span><br><span class="line">    budget: <span class="built_in">int</span></span><br><span class="line">    weather: <span class="built_in">str</span></span><br><span class="line">    hotels: <span class="built_in">list</span></span><br><span class="line">    attractions: <span class="built_in">list</span></span><br><span class="line">    itinerary: <span class="built_in">list</span></span><br></pre></td></tr></table></figure>
+
+<p>不同节点可以读取自己需要的状态，并返回状态更新。</p>
+<p>需要注意，LangGraph 中的 State 并不意味着所有 Agent 都必须访问全部数据。</p>
+<p>实际开发中，可以通过不同的输入输出 Schema、状态映射和子图接口控制数据的可见范围。</p>
+<p><strong>优点：</strong></p>
+<ul>
+<li>Agent 之间可以共享业务上下文。</li>
+<li>减少重复传递相同信息。</li>
+<li>方便多个节点逐步完善任务结果。</li>
+</ul>
+<p><strong>缺点：</strong></p>
+<ul>
+<li>状态设计不合理，容易变得臃肿。</li>
+<li>多个节点同时更新数据时，需要考虑 Reducer。</li>
+<li>需要明确每个 Agent 可以读取和修改哪些字段。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>多个 Agent 需要围绕同一个业务上下文持续协作的场景。</p>
+<h2 id="六、Parallelization：并行协作"><a href="#六、Parallelization：并行协作" class="headerlink" title="六、Parallelization：并行协作"></a>六、Parallelization：并行协作</h2><p>如果多个任务之间没有明显的依赖关系，就没有必要一个接一个执行。</p>
+<p>可以让多个 Agent 同时工作。</p>
+<p>例如用户提出：</p>
+<blockquote>
+<p>帮我规划一次日本旅游，分析东京的景点、美食、酒店和交通。</p>
+</blockquote>
+<p>这些任务可以分别交给不同的 Agent：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line">         用户任务</span><br><span class="line">            |</span><br><span class="line">            v</span><br><span class="line">        主 Agent</span><br><span class="line">            |</span><br><span class="line">       并行分发任务</span><br><span class="line">    /       |       \</span><br><span class="line">   v        v        v</span><br><span class="line">景点Agent 美食Agent 酒店Agent</span><br><span class="line">   |        |        |</span><br><span class="line">   v        v        v</span><br><span class="line">景点结果  美食结果  酒店结果</span><br><span class="line"></span><br><span class="line">            |</span><br><span class="line">            v</span><br><span class="line">        汇总结果</span><br><span class="line">            |</span><br><span class="line">            v</span><br><span class="line">         最终攻略</span><br></pre></td></tr></table></figure>
+
+<p>如果使用串行执行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">景点 -&gt; 美食 -&gt; 酒店 -&gt; 交通 -&gt; 汇总</span><br></pre></td></tr></table></figure>
+
+<p>如果使用并行执行：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">       +-&gt; 景点 ---+</span><br><span class="line">       +-&gt; 美食 ---+</span><br><span class="line">任务 --+-&gt; 酒店 ---+--&gt; 汇总</span><br><span class="line">       +-&gt; 交通 ---+</span><br></pre></td></tr></table></figure>
+
+<p>只要任务之间没有数据依赖，就可以考虑并行执行。</p>
+<p>在 LangGraph 中，可以通过多个节点连接到同一个后续节点，或者使用 Send 动态分发任务。</p>
+<p><strong>优点：</strong></p>
+<ul>
+<li>多个独立任务可以同时执行。</li>
+<li>可以减少整体等待时间。</li>
+<li>适合多个 Agent 分别处理不同领域。</li>
+</ul>
+<p><strong>缺点：</strong></p>
+<ul>
+<li>并行执行会增加资源消耗。</li>
+<li>需要处理多个任务的执行结果。</li>
+<li>如果任务之间存在依赖关系，就不能简单并行。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>数据分析、信息检索、内容生成、多个独立领域的研究任务。</p>
+<h2 id="七、Map-Reduce：拆分与汇总"><a href="#七、Map-Reduce：拆分与汇总" class="headerlink" title="七、Map-Reduce：拆分与汇总"></a>七、Map-Reduce：拆分与汇总</h2><p>Map-Reduce 可以理解为一种任务拆分和结果汇总模式。</p>
+<p>它和 Parallelization 有点像，但关注点有所不同。</p>
+<p>Parallelization 强调多个任务同时执行。</p>
+<p>Map-Reduce 则强调：</p>
+<ol>
+<li>Map：把一个大任务拆成多个小任务。</li>
+<li>Reduce：把多个小任务的结果合并起来。</li>
+</ol>
+<p>例如用户提出：</p>
+<blockquote>
+<p>帮我分析中国主要旅游城市的旅游特点。</p>
+</blockquote>
+<p>Orchestrator 可以把任务拆分为：</p>
+<ul>
+<li>北京旅游市场分析。</li>
+<li>上海旅游市场分析。</li>
+<li>成都旅游市场分析。</li>
+<li>杭州旅游市场分析。</li>
+</ul>
+<p>多个 Worker 分别执行分析，最后统一汇总。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line">       总任务</span><br><span class="line">         |</span><br><span class="line">         v</span><br><span class="line">      Map 阶段</span><br><span class="line">   /     |     \</span><br><span class="line">  v      v      v</span><br><span class="line">北京    上海    成都</span><br><span class="line">Worker Worker Worker</span><br><span class="line">  |      |      |</span><br><span class="line">  v      v      v</span><br><span class="line">结果1   结果2   结果3</span><br><span class="line">   \     |     /</span><br><span class="line">    \    |    /</span><br><span class="line">         v</span><br><span class="line">     Reduce 阶段</span><br><span class="line">         |</span><br><span class="line">         v</span><br><span class="line">      最终报告</span><br></pre></td></tr></table></figure>
+
+<p>在 LangGraph 中，<code>Send</code> 是实现动态 Map-Reduce 的重要机制。</p>
+<p>例如：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> langgraph.types <span class="keyword">import</span> Send</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">dispatch</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">return</span> [</span><br><span class="line">        Send(<span class="string">&quot;city_worker&quot;</span>, &#123;<span class="string">&quot;city&quot;</span>: city&#125;)</span><br><span class="line">        <span class="keyword">for</span> city <span class="keyword">in</span> state[<span class="string">&quot;cities&quot;</span>]</span><br><span class="line">    ]</span><br></pre></td></tr></table></figure>
+
+<p>这里可以根据 <code>cities</code> 动态创建多个 Worker 任务。</p>
+<p>等 Worker 执行完成后，再通过 Reducer 或后续汇总节点合并结果。</p>
+<p><strong>优点：</strong></p>
+<ul>
+<li>可以动态拆分任务。</li>
+<li>Worker 可以并行处理。</li>
+<li>适合批量、重复、相互独立的任务。</li>
+</ul>
+<p><strong>缺点：</strong></p>
+<ul>
+<li>需要合理设计任务拆分粒度。</li>
+<li>汇总阶段需要处理结果重复和冲突。</li>
+<li>子任务过多时，会增加调用成本。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>批量数据分析、城市调研、网页信息收集、多个对象的独立评估等。</p>
+<h2 id="八、Pipeline：流水线模式"><a href="#八、Pipeline：流水线模式" class="headerlink" title="八、Pipeline：流水线模式"></a>八、Pipeline：流水线模式</h2><p>Pipeline 是一种按照固定顺序执行任务的协作方式。</p>
+<p>每个 Agent 负责一个处理阶段，前一个 Agent 的输出作为后一个 Agent 的输入。</p>
+<p>例如一个 AI 内容生成系统：</p>
+<ul>
+<li>Research Agent：负责资料收集。</li>
+<li>Writer Agent：负责文章撰写。</li>
+<li>Reviewer Agent：负责内容审核。</li>
+<li>Editor Agent：负责最终润色。</li>
+</ul>
+<p>执行流程：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line">  用户需求</span><br><span class="line">     |</span><br><span class="line">     v</span><br><span class="line">Research Agent</span><br><span class="line">     |</span><br><span class="line">     v</span><br><span class="line"> Writer Agent</span><br><span class="line">     |</span><br><span class="line">     v</span><br><span class="line">Reviewer Agent</span><br><span class="line">     |</span><br><span class="line">     v</span><br><span class="line"> Editor Agent</span><br><span class="line">     |</span><br><span class="line">     v</span><br><span class="line">   最终文章</span><br></pre></td></tr></table></figure>
+
+<p>每个 Agent 只负责自己的阶段，不需要关心其他 Agent 的具体实现。</p>
+<p>如果审核不通过，也可以增加循环：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">Research -&gt; Writer -&gt; Reviewer</span><br><span class="line">                ^         |</span><br><span class="line">                |         |</span><br><span class="line">                +--不通过-+</span><br><span class="line">                          |</span><br><span class="line">                       通过</span><br><span class="line">                          |</span><br><span class="line">                          v</span><br><span class="line">                        Editor</span><br></pre></td></tr></table></figure>
+
+<p><strong>优点：</strong></p>
+<ul>
+<li>流程清晰，容易理解。</li>
+<li>每个阶段职责独立。</li>
+<li>方便定位问题和替换某个 Agent。</li>
+</ul>
+<p><strong>缺点：</strong></p>
+<ul>
+<li>前后步骤存在依赖，不能直接全部并行。</li>
+<li>前一个阶段执行失败，可能影响后续流程。</li>
+<li>流程变化时，需要调整节点连接关系。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>内容生成、代码开发、文档处理、数据清洗等具有明显阶段划分的业务。</p>
+<hr>
+<h2 id="九、8-种协作机制对比"><a href="#九、8-种协作机制对比" class="headerlink" title="九、8 种协作机制对比"></a>九、8 种协作机制对比</h2><p>前面介绍了 8 种方式，放在一起比较：</p>
+<table>
+<thead>
+<tr>
+<th>协作机制</th>
+<th>核心思想</th>
+<th>协作方式</th>
+<th>典型场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Subagent</td>
+<td>专业 Agent 分工</td>
+<td>主 Agent 委托子 Agent</td>
+<td>智能助手</td>
+</tr>
+<tr>
+<td>Subgraph</td>
+<td>工作流模块封装</td>
+<td>Graph 嵌套</td>
+<td>复杂业务拆分</td>
+</tr>
+<tr>
+<td>Handoff</td>
+<td>控制权转移</td>
+<td>Agent 之间交接</td>
+<td>智能客服</td>
+</tr>
+<tr>
+<td>Agent-as-Tool</td>
+<td>Agent 工具化</td>
+<td>Tool Calling</td>
+<td>专业能力调用</td>
+</tr>
+<tr>
+<td>Shared State</td>
+<td>共享业务上下文</td>
+<td>通过 State 交换信息</td>
+<td>多 Agent 协作</td>
+</tr>
+<tr>
+<td>Parallelization</td>
+<td>多任务同时执行</td>
+<td>并行处理</td>
+<td>多领域信息收集</td>
+</tr>
+<tr>
+<td>Map-Reduce</td>
+<td>任务拆分与汇总</td>
+<td>Map + Reduce</td>
+<td>批量分析</td>
+</tr>
+<tr>
+<td>Pipeline</td>
+<td>按阶段顺序处理</td>
+<td>串行执行</td>
+<td>内容生成</td>
+</tr>
+</tbody></table>
+<h3 id="容易混淆的几个概念"><a href="#容易混淆的几个概念" class="headerlink" title="容易混淆的几个概念"></a>容易混淆的几个概念</h3><p><strong>1. Subagent vs Subgraph</strong></p>
+<p>Subagent 关注的是 Agent 之间的任务委托关系。</p>
+<p>Subgraph 关注的是 Graph 的模块化和复用。</p>
+<p>一个 Subgraph 可以包含一个或多个 Agent，也可以完全不包含 Agent。</p>
+<p><strong>2. Handoff vs Agent-as-Tool</strong></p>
+<p>Handoff 是把控制权交给另一个 Agent。</p>
+<p>Agent-as-Tool 是把另一个 Agent 当成工具调用，通常由调用方继续控制整体流程。</p>
+<p>两者最明显的区别就是：是否发生控制权转移。</p>
+<p><strong>3. Parallelization vs Map-Reduce</strong></p>
+<p>Parallelization 关注并行执行。</p>
+<p>Map-Reduce 关注任务拆分、并行处理和结果汇总。</p>
+<p>Map-Reduce 通常可以看作一种带有明确拆分和归约阶段的并行处理模式。</p>
+<p><strong>4. Subagent vs Shared State</strong></p>
+<p>Subagent 解决的是谁来处理任务。</p>
+<p>Shared State 解决的是 Agent 之间如何共享信息。</p>
+<p>它们可以同时使用，并不是互斥的架构。</p>
+<h2 id="十、在-LangGraph-中如何实现？"><a href="#十、在-LangGraph-中如何实现？" class="headerlink" title="十、在 LangGraph 中如何实现？"></a>十、在 LangGraph 中如何实现？</h2><p>这些协作模式并不是 LangGraph 中一一对应的独立 API。</p>
+<p>它们更多是基于 Graph、State 和控制流机制组合出来的设计模式。</p>
+<p>常见实现关系：</p>
+<table>
+<thead>
+<tr>
+<th>协作机制</th>
+<th>LangGraph 实现机制</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Subagent</td>
+<td>Agent 封装、Tool Calling</td>
+</tr>
+<tr>
+<td>Subgraph</td>
+<td>StateGraph、Compiled Graph</td>
+</tr>
+<tr>
+<td>Handoff</td>
+<td>Command、Conditional Edge</td>
+</tr>
+<tr>
+<td>Agent-as-Tool</td>
+<td>Tool Calling、@tool</td>
+</tr>
+<tr>
+<td>Shared State</td>
+<td>State、Reducer</td>
+</tr>
+<tr>
+<td>Parallelization</td>
+<td>多节点并行、Send</td>
+</tr>
+<tr>
+<td>Map-Reduce</td>
+<td>Send、Reducer</td>
+</tr>
+<tr>
+<td>Pipeline</td>
+<td>Node、Edge</td>
+</tr>
+</tbody></table>
+<p>其中几个比较重要的底层机制：</p>
+<ul>
+<li><code>State</code>：管理整个 Graph 执行过程中的状态。</li>
+<li><code>Command</code>：可以同时更新状态和控制下一步执行。</li>
+<li><code>Send</code>：动态分发任务，支持 Map-Reduce 等并行模式。</li>
+<li><code>Reducer</code>：定义多个状态更新如何合并。</li>
+<li><code>Subgraph</code>：将一组节点和执行逻辑封装成可复用的子图。</li>
+</ul>
+<p>这些机制组合起来，就可以构建相当灵活的多 Agent 协作系统。</p>
+<p>官方文档：</p>
+<ul>
+<li><a target="_blank" rel="noopener" href="https://docs.langchain.com/oss/python/langgraph/multi-agent">LangGraph Multi-Agent</a></li>
+<li><a target="_blank" rel="noopener" href="https://docs.langchain.com/oss/python/langgraph/graph-api">LangGraph Graph API</a></li>
+<li><a target="_blank" rel="noopener" href="https://docs.langchain.com/oss/python/langgraph/workflows-agents">LangGraph Workflows and Agents</a></li>
+</ul>
+<h2 id="十一、最后总结"><a href="#十一、最后总结" class="headerlink" title="十一、最后总结"></a>十一、最后总结</h2><p>多 Agent 协作，重点不是 Agent 数量，而是如何把任务分配给合适的 Agent，并让它们高效地交换信息和完成工作。</p>
+<p>可以简单记住：</p>
+<ul>
+<li><strong>Subagent &#x2F; Agent-as-Tool</strong>：解决 Agent 之间如何调用。</li>
+<li><strong>Handoff</strong>：解决 Agent 之间如何交接控制权。</li>
+<li><strong>Subgraph</strong>：解决复杂工作流如何模块化。</li>
+<li><strong>Shared State</strong>：解决 Agent 之间如何共享信息。</li>
+<li><strong>Parallelization &#x2F; Map-Reduce</strong>：解决多个任务如何并行处理。</li>
+<li><strong>Pipeline</strong>：解决多个 Agent 如何按步骤协作。</li>
+</ul>
+<p>实际项目中，这些机制往往不是单独使用的。</p>
+<p>例如一个旅游规划 Agent：</p>
+<p>主 Agent 通过 Subagent 委托天气、酒店和景点任务；使用 Shared State 保存用户需求；多个独立任务通过 Parallelization 并行执行；复杂的行程规划封装成 Subgraph；最后通过 Pipeline 完成攻略生成和审核。</p>
+<p><strong>架构决定 Agent 怎么组织，协作机制决定 Agent 怎么配合。</strong></p>
+<p>把这两个问题想清楚，多 Agent 系统的设计就有了比较清晰的思路。</p>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -2690,252 +3194,6 @@
 </tbody></table>
 <hr>
 <p>下一篇：《深入浅出 MCP 系列教程（三）：传输层实战》，将详解 stdio 与 Streamable HTTP 两种传输的完整握手流程、鉴权与会话管理。</p>
-
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2026/11/01/MCP-Protocol-Foundations/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Jack">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Jack N @ GitHub">
-      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Jack N @ GitHub">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/11/01/MCP-Protocol-Foundations/" class="post-title-link" itemprop="url">深入浅出 MCP 系列教程（一）：协议基础与架构设计</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2026-11-01 09:00:00" itemprop="dateCreated datePublished" datetime="2026-11-01T09:00:00+08:00">2026-11-01</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <blockquote>
-<p>本系列共 5 篇，系统拆解 Model Context Protocol（MCP）：从协议基础、三大原语、传输层、进阶能力到生产工程与选型。本篇是第一篇，讲清楚 MCP 是什么、为什么诞生、底层消息模型和会话全生命周期。</p>
-</blockquote>
-<h2 id="一、为什么诞生-MCP：N-×-M-的集成困境"><a href="#一、为什么诞生-MCP：N-×-M-的集成困境" class="headerlink" title="一、为什么诞生 MCP：N × M 的集成困境"></a>一、为什么诞生 MCP：N × M 的集成困境</h2><p>在 MCP 出现之前，Agent 和外部系统集成是典型的 N × M 复杂度问题。</p>
-<p>假设市面上有一批 AI Host（运行 Agent 的上层应用）：Claude Desktop、Claude Code、Cursor、各类自研企业 Agent 平台。同时有一批外部系统：Git、本地文件系统、PostgreSQL、Slack、Jira、Notion、内部 OA、监控平台。</p>
-<p>如果没有统一标准，每一个 Host 对接一个外部系统都要单独写一套连接器。Host 数量 &#x3D; N，外部系统数量 &#x3D; M，总集成工作量 ≈ N × M。举个数字例子：5 个 Agent 客户端、8 个外部系统，需要 40 套独立对接代码。</p>
-<p>并且每套连接器各自定义规范：工具描述有的放 YAML、有的硬编码；没有统一的资源读取方式、变更推送、用户授权确认机制、错误码、会话握手和权限边界。</p>
-<h3 id="Function-Calling-的天然局限"><a href="#Function-Calling-的天然局限" class="headerlink" title="Function Calling 的天然局限"></a>Function Calling 的天然局限</h3><p>很多集成只是简单封装了 LLM 的 Function Calling，但 Function Calling 本身只解决一件事：让模型输出结构化 JSON 参数调用函数。它不规定：</p>
-<ol>
-<li>工具如何被发现、列表如何同步；</li>
-<li>外部只读数据如何作为上下文送入模型；</li>
-<li>数据变更如何主动推送；</li>
-<li>用户如何统一授权、审批高危操作；</li>
-<li>服务端反过来请求模型做推理；</li>
-<li>不同 Agent 客户端复用同一套外部能力。</li>
-</ol>
-<h3 id="LSP-的启发：从-N-×-M-到-N-M"><a href="#LSP-的启发：从-N-×-M-到-N-M" class="headerlink" title="LSP 的启发：从 N × M 到 N + M"></a>LSP 的启发：从 N × M 到 N + M</h3><p>MCP 的思路借鉴了 LSP（Language Server Protocol）。LSP 解决了不同编辑器（VS Code、Neovim、JetBrains）对接不同语言服务的问题。MCP 把这个范式搬到 AI Agent 领域：外部能力提供者只实现一次 MCP Server；所有 AI Host 只要内置 MCP Client 就可以直接接入。复杂度从 N × M → N + M。</p>
-<h3 id="关键认知：MCP-是”有线协议”"><a href="#关键认知：MCP-是”有线协议”" class="headerlink" title="关键认知：MCP 是”有线协议”"></a>关键认知：MCP 是”有线协议”</h3><p>MCP 不是框架，不是 SDK，不是编程语言库，它是<strong>有线协议</strong>。”有线协议”的含义：规定两个进程之间通过通道传递什么格式的消息、消息字段含义、交互顺序、握手规则。任何语言，只要按报文规范实现，就可以互通。SDK 只是降低实现成本的封装。</p>
-<p>MCP 由 Anthropic 在 2024 年 11 月发布，目标是标准化 AI Agent 和外部系统之间的上下文交换、工具调用、资源读取、提示模板加载。</p>
-<h3 id="顶层设计原则"><a href="#顶层设计原则" class="headerlink" title="顶层设计原则"></a>顶层设计原则</h3><ol>
-<li><strong>模型中立</strong>：不绑定任何大模型，Host 可以接入任意后端 LLM；</li>
-<li><strong>传输中立</strong>：可以跑在子进程 stdio，也可以跑在 HTTP &#x2F; SSE；</li>
-<li><strong>默认安全，显式授权</strong>：每个 Server 连接 Host 都需要用户主动确认授权，权限遵循最小可用；</li>
-<li><strong>可组合</strong>：同一个 Host 可以同时挂载多个互相独立的 MCP Server；</li>
-<li><strong>向后兼容、版本化演进</strong>：通过能力协商而不是强制版本号锁死；</li>
-<li><strong>区分读、写、模板三类能力</strong>：原生区分只读资源、带副作用工具、提示模板。</li>
-</ol>
-<h2 id="二、三大核心角色：Host、MCP-Client、MCP-Server"><a href="#二、三大核心角色：Host、MCP-Client、MCP-Server" class="headerlink" title="二、三大核心角色：Host、MCP Client、MCP Server"></a>二、三大核心角色：Host、MCP Client、MCP Server</h2><p>这是整个 MCP 模型的骨架，也是所有报文、会话逻辑的依托。很多初学者容易混淆 Client 和 Host，这里严格区分。</p>
-<h3 id="Host（主机）"><a href="#Host（主机）" class="headerlink" title="Host（主机）"></a>Host（主机）</h3><p>Host 是面向用户的顶层 AI 应用，是整个会话的拥有者和决策者。典型例子：Claude Desktop、Claude Code、自研企业 Agent 平台、集成 MCP 的 IDE。</p>
-<p>Host 的职责清单：</p>
-<ol>
-<li><strong>持有用户会话、身份、信任边界</strong>：所有授权弹窗、高危操作确认都由 Host 展示给用户。Server 无权直接弹出确认窗口；</li>
-<li><strong>管理多个 MCP Client 实例</strong>：连接 3 个 MCP Server 就启动 3 个独立 Client，一一对应；</li>
-<li><strong>持有 LLM 推理入口</strong>：采样（sampling）请求由 Server 发起，Host 调用大模型完成推理再回传，Host 掌握模型密钥与配额；</li>
-<li><strong>安全策略总控</strong>：黑名单、白名单、资源读取大小限制、超长返回截断；</li>
-<li><strong>聚合上下文</strong>：把各 Server 的 Resources、工具返回结果整理成上下文送入 LLM。</li>
-</ol>
-<p>一句话概括：Host &#x3D; 用户侧的 AI 应用，拥有最终决策权。</p>
-<h3 id="MCP-Client（协议客户端）"><a href="#MCP-Client（协议客户端）" class="headerlink" title="MCP Client（协议客户端）"></a>MCP Client（协议客户端）</h3><p>Client 不是独立软件，它是 Host 内部的一个协议实例，<strong>一对一绑定一个 MCP Server</strong>。这个 1:1 隔离是强制设计。</p>
-<p>Client 职责：建立底层传输通道；发起 <code>initialize</code> 握手完成能力协商；转发双向消息；维护订阅关系和会话状态；隔离会话——A Server 的消息、凭据、状态完全不会混入 B Server。</p>
-<blockquote>
-<p>❌ 错误理解：一个 Client 可以同时连接多个 Server。<br>✅ 正确理解：一个 Client ↔ 一个 Server；多服务接入需要多个 Client。这个隔离设计是为了防止权限逃逸、消息串扰。</p>
-</blockquote>
-<h3 id="MCP-Server（能力服务端）"><a href="#MCP-Server（能力服务端）" class="headerlink" title="MCP Server（能力服务端）"></a>MCP Server（能力服务端）</h3><p>Server 是独立的能力提供者，可以是本地子进程，也可以是云端远程服务。它向外暴露 Tools、Resources、Prompts，负责声明自身能力、执行业务逻辑、推送变更通知、发起反向采样请求，并严格遵守 Host 下发的权限边界（roots）。</p>
-<p>典型 Server：filesystem（文件读写）、postgres（数据库查询）、git（提交&#x2F;diff）、jira（工单管理）。</p>
-<h3 id="角色关系图"><a href="#角色关系图" class="headerlink" title="角色关系图"></a>角色关系图</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">[ Host（AI应用） ]</span><br><span class="line">    ├─ Client 1 ↔ Server A（文件）</span><br><span class="line">    ├─ Client 2 ↔ Server B（数据库）</span><br><span class="line">    └─ Client 3 ↔ Server C（工单）</span><br></pre></td></tr></table></figure>
-
-<h2 id="三、底层基础：JSON-RPC-2-0-消息模型"><a href="#三、底层基础：JSON-RPC-2-0-消息模型" class="headerlink" title="三、底层基础：JSON-RPC 2.0 消息模型"></a>三、底层基础：JSON-RPC 2.0 消息模型</h2><p>MCP 所有通信报文都基于 JSON-RPC 2.0，完全沿用其三类消息分类：</p>
-<ol>
-<li><strong>Request（请求）</strong>：需要对方返回响应；</li>
-<li><strong>Response（响应）</strong>：对应一个请求，成功或失败；</li>
-<li><strong>Notification（通知）</strong>：单向消息，不需要应答，没有 id。</li>
-</ol>
-<h3 id="Request-报文"><a href="#Request-报文" class="headerlink" title="Request 报文"></a>Request 报文</h3><figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;jsonrpc&quot;</span><span class="punctuation">:</span> <span class="string">&quot;2.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;req-001&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;method&quot;</span><span class="punctuation">:</span> <span class="string">&quot;tools/list&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;params&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span><span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<ul>
-<li><code>id</code>：唯一标识，后续 Response 必须带上完全一样的 id 用来配对；</li>
-<li><code>method</code>：MCP 预定义标准方法，如 <code>initialize</code>、<code>tools/list</code>、<code>tools/call</code>。</li>
-</ul>
-<h3 id="Response-报文"><a href="#Response-报文" class="headerlink" title="Response 报文"></a>Response 报文</h3><p>成功用 <code>result</code>，失败用 <code>error</code>：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;jsonrpc&quot;</span><span class="punctuation">:</span> <span class="string">&quot;2.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;req-001&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;error&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;code&quot;</span><span class="punctuation">:</span> <span class="number">-32601</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;message&quot;</span><span class="punctuation">:</span> <span class="string">&quot;Method not found&quot;</span></span><br><span class="line">  <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<h3 id="Notification-报文"><a href="#Notification-报文" class="headerlink" title="Notification 报文"></a>Notification 报文</h3><p>通知没有 <code>id</code>，接收方不需要回复。典型例子：握手完成的 <code>initialized</code> 通知、资源变更通知、日志推送。</p>
-<h3 id="MCP-在-JSON-RPC-之上追加的约束"><a href="#MCP-在-JSON-RPC-之上追加的约束" class="headerlink" title="MCP 在 JSON-RPC 之上追加的约束"></a>MCP 在 JSON-RPC 之上追加的约束</h3><ol>
-<li>所有消息是独立 JSON 对象；stdio 传输时每条消息单独一行（JSONL）；</li>
-<li>method 有命名空间：工具 <code>tools/*</code>，资源 <code>resources/*</code>，提示 <code>prompts/*</code>；</li>
-<li>不允许批量消息（JSON-RPC 原生支持 batch，但 MCP 规范不鼓励）；</li>
-<li>同一通道消息按发送顺序处理，但响应返回顺序不一定严格匹配。</li>
-</ol>
-<blockquote>
-<p>新手坑：凡是需要等待返回结果的，一定带 id；事件推送、状态告知，不带 id。</p>
-</blockquote>
-<h2 id="四、会话完整生命周期（核心流程）"><a href="#四、会话完整生命周期（核心流程）" class="headerlink" title="四、会话完整生命周期（核心流程）"></a>四、会话完整生命周期（核心流程）</h2><p>MCP 是<strong>有状态会话</strong>，不是无状态的单次 HTTP 请求。流程是协议强制顺序，不能颠倒：</p>
-<ol>
-<li>建立传输通道（stdio spawn 子进程 &#x2F; HTTP 连接）；</li>
-<li>Client → Server：<code>initialize</code> 请求（交换协议版本、能力、客户端信息）；</li>
-<li>Server 返回 <code>initialize</code> 响应，公布自身能力；</li>
-<li>Client 发送 <code>initialized</code> 通知，握手完成；</li>
-<li>正常交互阶段（工具调用、资源读取、订阅、采样）；</li>
-<li>会话关闭（优雅 shutdown 或异常断开）。</li>
-</ol>
-<h3 id="握手报文示例"><a href="#握手报文示例" class="headerlink" title="握手报文示例"></a>握手报文示例</h3><p>Client 请求：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;jsonrpc&quot;</span><span class="punctuation">:</span> <span class="string">&quot;2.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;init-001&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;method&quot;</span><span class="punctuation">:</span> <span class="string">&quot;initialize&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;params&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;protocolVersion&quot;</span><span class="punctuation">:</span> <span class="string">&quot;0.1.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;capabilities&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">      <span class="attr">&quot;sampling&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span><span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">      <span class="attr">&quot;roots&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span><span class="punctuation">&#125;</span></span><br><span class="line">    <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;clientInfo&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">      <span class="attr">&quot;name&quot;</span><span class="punctuation">:</span> <span class="string">&quot;my-agent-host&quot;</span><span class="punctuation">,</span></span><br><span class="line">      <span class="attr">&quot;version&quot;</span><span class="punctuation">:</span> <span class="string">&quot;1.0.0&quot;</span></span><br><span class="line">    <span class="punctuation">&#125;</span></span><br><span class="line">  <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<p>Server 响应：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;jsonrpc&quot;</span><span class="punctuation">:</span> <span class="string">&quot;2.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;init-001&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;result&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;protocolVersion&quot;</span><span class="punctuation">:</span> <span class="string">&quot;0.1.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;capabilities&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">      <span class="attr">&quot;tools&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span><span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">      <span class="attr">&quot;resources&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span> <span class="attr">&quot;subscribe&quot;</span><span class="punctuation">:</span> <span class="literal"><span class="keyword">true</span></span> <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">      <span class="attr">&quot;prompts&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span><span class="punctuation">&#125;</span></span><br><span class="line">    <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;serverInfo&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">      <span class="attr">&quot;name&quot;</span><span class="punctuation">:</span> <span class="string">&quot;demo-file-server&quot;</span><span class="punctuation">,</span></span><br><span class="line">      <span class="attr">&quot;version&quot;</span><span class="punctuation">:</span> <span class="string">&quot;0.1.0&quot;</span></span><br><span class="line">    <span class="punctuation">&#125;</span></span><br><span class="line">  <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<h3 id="关键点"><a href="#关键点" class="headerlink" title="关键点"></a>关键点</h3><ul>
-<li><strong>协商之后，交集才是可用能力</strong>：Client 支持 sampling、Server 不支持 → 整个会话不能使用 sampling；</li>
-<li><strong><code>initialized</code> 通知不能忘</strong>：Server 收到之前不能主动推送通知、不能处理业务调用。很多 Demo 握手后忘记发送 <code>initialized</code>，导致 Server 不响应后续调用；</li>
-<li><strong>会话断开，协商结果全部作废</strong>：重新通信必须完整重新握手，不能复用上次协商结果；</li>
-<li><strong>权限边界一直生效</strong>：例如 roots 约束 Server 任何资源读取不能越界。</li>
-</ul>
-<h2 id="五、Capability（能力集）的设计思想"><a href="#五、Capability（能力集）的设计思想" class="headerlink" title="五、Capability（能力集）的设计思想"></a>五、Capability（能力集）的设计思想</h2><p>协议把能力分成两大类：</p>
-<ol>
-<li><strong>强制基础能力</strong>：JSON-RPC 消息、initialize 握手；</li>
-<li><strong>可选扩展能力</strong>：tools、resources、prompts、sampling、roots、订阅、日志等，靠握手协商开启。</li>
-</ol>
-<p>为什么这样设计？</p>
-<ul>
-<li><strong>轻量化</strong>：极简 Server 可以只暴露资源，完全不实现工具；</li>
-<li><strong>向前向后兼容</strong>：协议新增能力时，老客户端不会崩掉；对方没声明支持，直接不调用；</li>
-<li><strong>职责分离</strong>：纯只读知识库 Server 不需要实现 tools。</li>
-</ul>
-<p>常见 capability 含义：</p>
-<table>
-<thead>
-<tr>
-<th>Capability</th>
-<th>含义</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>tools</code></td>
-<td>支持工具调用</td>
-</tr>
-<tr>
-<td><code>resources</code></td>
-<td>支持资源读取，<code>subscribe: true</code> 表示支持变更订阅</td>
-</tr>
-<tr>
-<td><code>prompts</code></td>
-<td>支持提示模板</td>
-</tr>
-<tr>
-<td><code>sampling</code></td>
-<td>Server 可以请求 Host 的模型</td>
-</tr>
-<tr>
-<td><code>roots</code></td>
-<td>Host 可以下发访问根路径限制</td>
-</tr>
-<tr>
-<td><code>logging</code></td>
-<td>接收日志推送通知</td>
-</tr>
-</tbody></table>
-<blockquote>
-<p>重要：capabilities 只是”声明我具备这个能力”，不是权限开关。就算 Server 声明支持 tools，Host 依然可以在应用层策略上拒绝调用其中某些工具。协商只是协议层面的互通可能性，最终放行权在 Host。</p>
-</blockquote>
-<h2 id="六、第一篇小结与高频误区"><a href="#六、第一篇小结与高频误区" class="headerlink" title="六、第一篇小结与高频误区"></a>六、第一篇小结与高频误区</h2><h3 id="核心要点"><a href="#核心要点" class="headerlink" title="核心要点"></a>核心要点</h3><ol>
-<li>MCP 是有线通信协议，在 Function Calling 之上标准化 Agent 和外部系统对接；</li>
-<li>三层角色：Host（决策者）、Client（一对一协议通道）、Server（能力提供者）；</li>
-<li>底层报文基于 JSON-RPC 2.0，分为 Request &#x2F; Response &#x2F; Notification；</li>
-<li>会话固定顺序：建通道 → initialize 交换能力 → initialized 通知 → 业务交互 → 关闭；</li>
-<li>能力协商是版本兼容与轻量化扩展的核心，只有双方都声明支持的能力才能使用；</li>
-<li>隔离约束：一个 Client 只绑定一个 Server。</li>
-</ol>
-<h3 id="高频误区（面试常考）"><a href="#高频误区（面试常考）" class="headerlink" title="高频误区（面试常考）"></a>高频误区（面试常考）</h3><table>
-<thead>
-<tr>
-<th>误区</th>
-<th>正解</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>MCP &#x3D; Function Calling</td>
-<td>Function Calling 只是模型输出结构化参数；MCP 是完整的服务发现、上下文、权限、双向通信标准</td>
-</tr>
-<tr>
-<td>一个 Client 连多个 Server</td>
-<td>强制一对一</td>
-</tr>
-<tr>
-<td>建立连接后直接调用工具</td>
-<td>必须走完 initialize + initialized 握手</td>
-</tr>
-<tr>
-<td>stdout 可以随便打印日志</td>
-<td>stdio 模式下 stdout 只能输出 JSON-RPC，日志走 stderr</td>
-</tr>
-<tr>
-<td>capability 协商 &#x3D; 授权</td>
-<td>协商只代表协议上可互通，用户授权、工具审批是 Host 上层安全策略</td>
-</tr>
-</tbody></table>
-<hr>
-<p>下一篇：《深入浅出 MCP 系列教程（二）：三大核心原语实战》，将详解 Resources &#x2F; Tools &#x2F; Prompts 的完整规范、调用链路与踩坑点。</p>
 
       
     </div>
