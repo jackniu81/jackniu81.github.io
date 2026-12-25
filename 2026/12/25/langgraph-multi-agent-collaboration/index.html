@@ -27,9 +27,9 @@
 <meta property="og:site_name" content="Jack N @ GitHub">
 <meta property="og:description" content="LangGraph 多 Agent 协作机制：Subagent、Subgraph、Handoff 等 8 种方式上一篇介绍了 LangGraph 中常见的 6 种多 Agent 编排架构，解决的是一个问题：多个 Agent 应该如何组织和调度？ 架构确定之后，还有一个更具体的问题： Agent 之间到底怎么配合？ 例如，一个旅游规划 Agent，可能包含天气、酒店、景点和美食几个专业 Agent。">
 <meta property="og:locale" content="en_US">
-<meta property="og:image" content="https://jackniu81.github.io/img/2026/langgraph-2026">
+<meta property="og:image" content="https://jackniu81.github.io/img/2026/langgraph-2026.png">
 <meta property="article:published_time" content="2026-12-25T07:22:00.000Z">
-<meta property="article:modified_time" content="2026-12-25T07:29:27.079Z">
+<meta property="article:modified_time" content="2026-12-25T07:39:12.828Z">
 <meta property="article:author" content="Jack">
 <meta property="article:tag" content="Agent Collaboration">
 <meta property="article:tag" content="Handoff">
@@ -38,7 +38,7 @@
 <meta property="article:tag" content="Subagent">
 <meta property="article:tag" content="Subgraph">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:image" content="https://jackniu81.github.io/img/2026/langgraph-2026">
+<meta name="twitter:image" content="https://jackniu81.github.io/img/2026/langgraph-2026.png">
 
 
 <link rel="canonical" href="https://jackniu81.github.io/2026/12/25/langgraph-multi-agent-collaboration/">
@@ -246,7 +246,7 @@
 </ul>
 <p>这些都属于 Multi-Agent 的协作机制（Collaboration Patterns）。</p>
 <p>本文介绍 8 种常见方式：Subagent、Subgraph、Handoff、Agent-as-Tool、Shared State、Parallelization、Map-Reduce 和 Pipeline。</p>
-<p><img src="/img/2026/langgraph-2026" alt="LangGraph 多 Agent 协作机制：Subagent、Subgraph、Handoff 等 8 种方式"></p>
+<p><img src="/img/2026/langgraph-2026.png" alt="LangGraph 多 Agent 协作机制：Subagent、Subgraph、Handoff 等 8 种方式"></p>
 <h2 id="一、Subagent：子-Agent"><a href="#一、Subagent：子-Agent" class="headerlink" title="一、Subagent：子 Agent"></a>一、Subagent：子 Agent</h2><p>Subagent 是多 Agent 系统中非常常见的一种协作方式。</p>
 <p>简单理解，就是一个主 Agent 把部分任务委托给专业 Agent，自己继续负责整体流程。</p>
 <p>例如，一个旅游规划 Agent：</p>
