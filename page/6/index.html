@@ -132,7 +132,7 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">114</span>
+          <span class="site-state-item-count">115</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
@@ -141,7 +141,7 @@
         <span class="site-state-item-name">categories</span>
       </div>
       <div class="site-state-item site-state-tags">
-        <span class="site-state-item-count">56</span>
+        <span class="site-state-item-count">59</span>
         <span class="site-state-item-name">tags</span>
       </div>
   </nav>
@@ -158,6 +158,111 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2024/01/08/Algorithm-Linked-List-Cycle-Start-Node/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Jack">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Jack N @ GitHub">
+      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Jack N @ GitHub">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2024/01/08/Algorithm-Linked-List-Cycle-Start-Node/" class="post-title-link" itemprop="url">算法 - 寻找环形链表入口节点 (Cycle Entry Node)</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2024-01-08 20:33:11" itemprop="dateCreated datePublished" datetime="2024-01-08T20:33:11+08:00">2024-01-08</time>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h1 id="1-题目"><a href="#1-题目" class="headerlink" title="1. 题目"></a>1. 题目</h1><p>给定一个链表的头节点 <code>head</code>，返回链表<strong>开始环路的节点</strong>。如果链表无环，则返回 <code>null</code>。</p>
+<p>不允许修改链表。要求尽量用 <code>O(1)</code> 额外空间。</p>
+<p>示例:</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">输入: head = [3,2,0,-4]，尾连回索引 1（值为 2 的节点）</span><br><span class="line">输出: 索引为 1 的节点（环入口是值为 2 的节点）</span><br><span class="line"></span><br><span class="line">输入: head = [1,2]，2 -&gt; 1</span><br><span class="line">输出: 值为 1 的节点</span><br></pre></td></tr></table></figure>
+
+<h1 id="2-解题思路"><a href="#2-解题思路" class="headerlink" title="2. 解题思路"></a>2. 解题思路</h1><p>先判断有环（快慢指针），再定位入口。定位靠一个数学结论。</p>
+<p>设：</p>
+<ul>
+<li><code>head</code> 到环入口距离为 <code>a</code>；</li>
+<li>环入口到「快慢相遇点」距离为 <code>b</code>；</li>
+<li>相遇点再走回环入口距离为 <code>c</code>（即环长 &#x3D; <code>b + c</code>）。</li>
+</ul>
+<p>相遇时：</p>
+<ul>
+<li><code>slow</code> 走了 <code>a + b</code>；</li>
+<li><code>fast</code> 走了 <code>a + b + n(b + c)</code>（在环里多绕了 n 圈）。</li>
+</ul>
+<p>又因为 <code>fast</code> 速度是 <code>slow</code> 两倍：<code>2(a + b) = a + b + n(b + c)</code>，化简得：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">a = (n - 1)(b + c) + c</span><br></pre></td></tr></table></figure>
+
+<p>含义：<strong>从 <code>head</code> 再走 <code>a</code> 步到达入口，等价于从相遇点走 <code>c</code> 步（再加若干整圈）也到达入口。</strong></p>
+<p>因此：相遇后，令一个指针 <code>p1</code> 回到 <code>head</code>，<code>p2</code> 留在相遇点，两者都<strong>每次走一步</strong>，再次相遇处即为环入口。</p>
+<ul>
+<li>时间复杂度：<code>O(n)</code>。</li>
+<li>空间复杂度：<code>O(1)</code>。</li>
+</ul>
+<h1 id="3-TypeScript-实现"><a href="#3-TypeScript-实现" class="headerlink" title="3. TypeScript 实现"></a>3. TypeScript 实现</h1><figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">function</span> <span class="title function_">detectCycle</span>(<span class="params"><span class="attr">head</span>: <span class="title class_">ListNode</span> | <span class="literal">null</span></span>): <span class="title class_">ListNode</span> | <span class="literal">null</span> &#123;</span><br><span class="line">    <span class="keyword">let</span> slow = head;</span><br><span class="line">    <span class="keyword">let</span> fast = head;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 阶段一：判断是否有环，找到相遇点</span></span><br><span class="line">    <span class="keyword">while</span> (fast !== <span class="literal">null</span> &amp;&amp; fast.<span class="property">next</span> !== <span class="literal">null</span>) &#123;</span><br><span class="line">        slow = slow!.<span class="property">next</span>;</span><br><span class="line">        fast = fast.<span class="property">next</span>.<span class="property">next</span>;</span><br><span class="line">        <span class="keyword">if</span> (slow === fast) &#123;</span><br><span class="line">            <span class="comment">// 阶段二：一个指针回头，同速前进，再相遇即入口</span></span><br><span class="line">            <span class="keyword">let</span> p = head;</span><br><span class="line">            <span class="keyword">while</span> (p !== slow) &#123;</span><br><span class="line">                p = p!.<span class="property">next</span>;</span><br><span class="line">                slow = slow!.<span class="property">next</span>;</span><br><span class="line">            &#125;</span><br><span class="line">            <span class="keyword">return</span> p;</span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> <span class="literal">null</span>; <span class="comment">// 无环</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h1 id="4-面试延伸"><a href="#4-面试延伸" class="headerlink" title="4. 面试延伸"></a>4. 面试延伸</h1><ul>
+<li><strong>记住结论而非硬推</strong>：面试若时间紧，先说「用 Set 记录访问节点，第一个重复的就是入口」拿分，再补充 Floyd 法把空间降到 O(1)。</li>
+<li><code>a = c + (n-1)·环长</code> 是本题的灵魂，能手推这段等式是区分度所在。</li>
+<li>关联题：<strong>寻找重复数（LeetCode 287）</strong> 把「数组下标 -&gt; 值」看成链表 next 指针，同样用 Floyd 找环入口，是本模板的巧妙复用。</li>
+<li>注意：相遇判断要放在两指针<strong>移动之后</strong>，否则初始都在 <code>head</code> 会误判。</li>
+</ul>
+<blockquote>
+<p>难度：中等 | LeetCode 142 题 | Floyd 判圈算法</p>
+</blockquote>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -1067,112 +1172,6 @@
 </ul>
 <blockquote>
 <p>难度：简单 | LeetCode 104 题 | 二叉树递归入门</p>
-</blockquote>
-
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2022/06/07/Algorithm-Valid-Parentheses/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Jack">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Jack N @ GitHub">
-      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Jack N @ GitHub">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2022/06/07/Algorithm-Valid-Parentheses/" class="post-title-link" itemprop="url">算法 - 有效的括号 (Valid Parentheses)</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2022-06-07 21:33:12" itemprop="dateCreated datePublished" datetime="2022-06-07T21:33:12+08:00">2022-06-07</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h1 id="1-题目"><a href="#1-题目" class="headerlink" title="1. 题目"></a>1. 题目</h1><p>给定一个只包含 <code>&#39;(&#39;</code>、<code>&#39;)&#39;</code>、<code>&#39;{&#39;</code>、<code>&#39;}&#39;</code>、<code>&#39;[&#39;</code>、<code>&#39;]&#39;</code> 的字符串 <code>s</code>，判断字符串是否有效。</p>
-<p>有效字符串需满足：</p>
-<ol>
-<li>左括号必须用<strong>相同类型</strong>闭合。</li>
-<li>左括号必须以<strong>正确的顺序</strong>闭合。</li>
-<li>每个右括号都有一个对应的相同类型左括号。</li>
-</ol>
-<p>示例:</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">&quot;()&quot;        -&gt; true</span><br><span class="line">&quot;()[]&#123;&#125;&quot;    -&gt; true</span><br><span class="line">&quot;(]&quot;        -&gt; false</span><br><span class="line">&quot;([)]&quot;      -&gt; false</span><br><span class="line">&quot;&#123;[]&#125;&quot;      -&gt; true</span><br></pre></td></tr></table></figure>
-
-<h1 id="2-解题思路"><a href="#2-解题思路" class="headerlink" title="2. 解题思路"></a>2. 解题思路</h1><p>括号匹配是<strong>栈</strong>的招牌应用场景。核心规律：最近打开的括号，必须最先被闭合（后进先出）。</p>
-<p>遍历字符串：</p>
-<ul>
-<li>遇到<strong>左括号</strong>，压栈。</li>
-<li>遇到<strong>右括号</strong>，看栈顶：<ul>
-<li>栈为空 → 没有可匹配的左括号，<code>false</code>。</li>
-<li>栈顶不是对应的左括号 → 顺序或类型错误，<code>false</code>。</li>
-<li>匹配成功 → 弹出栈顶。</li>
-</ul>
-</li>
-<li>全部遍历结束后，栈必须为空（所有左括号都被闭合），否则 <code>false</code>。</li>
-</ul>
-<p>一个常见优化技巧：<strong>遇到右括号时，如果它应该匹配的左括号不在栈顶，立即失败</strong>，无需额外判断。</p>
-<ul>
-<li>时间复杂度：<code>O(n)</code>。</li>
-<li>空间复杂度：<code>O(n)</code>，最坏全是左括号。</li>
-</ul>
-<h1 id="3-TypeScript-实现"><a href="#3-TypeScript-实现" class="headerlink" title="3. TypeScript 实现"></a>3. TypeScript 实现</h1><figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">function</span> <span class="title function_">isValid</span>(<span class="params"><span class="attr">s</span>: <span class="built_in">string</span></span>): <span class="built_in">boolean</span> &#123;</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">pairs</span>: <span class="title class_">Record</span>&lt;<span class="built_in">string</span>, <span class="built_in">string</span>&gt; = &#123;</span><br><span class="line">        <span class="string">&#x27;)&#x27;</span>: <span class="string">&#x27;(&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;]&#x27;</span>: <span class="string">&#x27;[&#x27;</span>,</span><br><span class="line">        <span class="string">&#x27;&#125;&#x27;</span>: <span class="string">&#x27;&#123;&#x27;</span>,</span><br><span class="line">    &#125;;</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">stack</span>: <span class="built_in">string</span>[] = [];</span><br><span class="line"></span><br><span class="line">    <span class="keyword">for</span> (<span class="keyword">const</span> ch <span class="keyword">of</span> s) &#123;</span><br><span class="line">        <span class="comment">// 右括号：栈顶必须是对应的左括号</span></span><br><span class="line">        <span class="keyword">if</span> (ch <span class="keyword">in</span> pairs) &#123;</span><br><span class="line">            <span class="keyword">const</span> top = stack.<span class="title function_">pop</span>(); <span class="comment">// 空数组 pop 返回 undefined，天然处理空栈</span></span><br><span class="line">            <span class="keyword">if</span> (top !== pairs[ch]) <span class="keyword">return</span> <span class="literal">false</span>;</span><br><span class="line">        &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">            <span class="comment">// 左括号：入栈</span></span><br><span class="line">            stack.<span class="title function_">push</span>(ch);</span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> stack.<span class="property">length</span> === <span class="number">0</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 测试</span></span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">log</span>(<span class="title function_">isValid</span>(<span class="string">&quot;&#123;[]&#125;&quot;</span>)); <span class="comment">// true</span></span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">log</span>(<span class="title function_">isValid</span>(<span class="string">&quot;([)]&quot;</span>)); <span class="comment">// false</span></span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">log</span>(<span class="title function_">isValid</span>(<span class="string">&quot;(&quot;</span>));    <span class="comment">// false</span></span><br></pre></td></tr></table></figure>
-
-<h1 id="4-面试延伸"><a href="#4-面试延伸" class="headerlink" title="4. 面试延伸"></a>4. 面试延伸</h1><ul>
-<li><strong>最长有效括号（LeetCode 32）</strong> 用栈记录下标，求长度；进阶可用 DP，是难题级别。</li>
-<li><strong>括号生成（22 题）</strong> 是回溯：维护左右括号计数，<code>left &lt; n</code> 加左括号、<code>right &lt; left</code> 加右括号。</li>
-<li><strong>有效括号 III &#x2F; 通配符（1047 删重复）</strong> 等都用栈，掌握「遇右查栈顶」这一招就能举一反三。</li>
-<li>扩展字符集（如标签嵌套 <code>&lt;div&gt;</code>）时，把 <code>Record</code> 换成 <code>Map</code> 支持多字符 key 即可。</li>
-</ul>
-<blockquote>
-<p>难度：简单 | LeetCode 20 题 | 栈应用第一课</p>
 </blockquote>
 
       

@@ -132,7 +132,7 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">114</span>
+          <span class="site-state-item-count">115</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
@@ -141,7 +141,7 @@
         <span class="site-state-item-name">categories</span>
       </div>
       <div class="site-state-item site-state-tags">
-        <span class="site-state-item-count">56</span>
+        <span class="site-state-item-count">59</span>
         <span class="site-state-item-name">tags</span>
       </div>
   </nav>
@@ -158,6 +158,539 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2026/12/27/langgraph-agent-control-flow/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Jack">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Jack N @ GitHub">
+      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Jack N @ GitHub">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/12/27/langgraph-agent-control-flow/" class="post-title-link" itemprop="url">LangGraph Agent 流程控制：Routing、Loop、Interrupt 等 8 种常见机制</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-12-27 09:26:00" itemprop="dateCreated datePublished" datetime="2026-12-27T09:26:00+08:00">2026-12-27</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/AI/" itemprop="url" rel="index"><span itemprop="name">AI</span></a>
+        </span>
+          , 
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/AI/Agent/" itemprop="url" rel="index"><span itemprop="name">Agent</span></a>
+        </span>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h1 id="LangGraph-Agent-流程控制：Routing、Loop、Interrupt-等-8-种常见机制"><a href="#LangGraph-Agent-流程控制：Routing、Loop、Interrupt-等-8-种常见机制" class="headerlink" title="LangGraph Agent 流程控制：Routing、Loop、Interrupt 等 8 种常见机制"></a>LangGraph Agent 流程控制：Routing、Loop、Interrupt 等 8 种常见机制</h1><p>前两篇分别介绍了 LangGraph 多 Agent 的编排架构和协作机制：</p>
+<ul>
+<li><strong><a href="https://jackniu81.github.io/2026/12/21/langgraph-multi-agent-architecture-patterns/">01 · 编排架构 Architecture</a></strong>：多个 Agent 应该如何组织？谁负责调度？</li>
+<li><strong><a href="https://jackniu81.github.io/2026/12/25/langgraph-multi-agent-collaboration/">02 · 协作机制 Collaboration</a></strong>：Agent 之间如何分工、调用、交接和共享信息？</li>
+</ul>
+<p>这篇继续聊第三个问题：</p>
+<p><strong>Agent 开始执行任务之后，流程应该如何控制？</strong></p>
+<p>举个例子，一个 AI 文章写作 Agent：</p>
+<ol>
+<li>先判断用户想写什么类型的文章。</li>
+<li>根据文章类型选择不同的处理流程。</li>
+<li>生成初稿。</li>
+<li>检查文章质量，不合格就重新修改。</li>
+<li>涉及敏感操作时，暂停并等待人工确认。</li>
+<li>如果某个步骤执行失败，尝试重新执行。</li>
+<li>满足完成条件后，结束任务。</li>
+</ol>
+<p>这里涉及路由、条件分支、循环、评估优化、人工介入、重试等机制。</p>
+<p>这些都属于 Agent 的流程控制（Control Flow）。</p>
+<p>LangGraph 的一个重要特点，就是可以把确定性的程序逻辑和 LLM 驱动的 Agent 逻辑放在同一个 Graph 中，让执行路径更加可控。</p>
+<p>本文介绍 8 种常见的流程控制机制。<br><img src="/img/2026/langgraph-agent-control-flow.png" alt="LangGraph 8 种常见的流程控制机制"></p>
+<h2 id="一、Routing：动态路由"><a href="#一、Routing：动态路由" class="headerlink" title="一、Routing：动态路由"></a>一、Routing：动态路由</h2><p>Routing（路由）解决的问题是：</p>
+<p><strong>面对不同的任务，应该交给谁处理？</strong></p>
+<p>例如一个智能客服系统：</p>
+<ul>
+<li>订单问题交给 Order Agent。</li>
+<li>物流问题交给 Logistics Agent。</li>
+<li>退款问题交给 Refund Agent。</li>
+<li>其他问题交给 General Agent。</li>
+</ul>
+<p>首先通过一个分类节点识别用户意图，然后选择对应的 Agent。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line">      用户请求</span><br><span class="line">         |</span><br><span class="line">         v</span><br><span class="line">      Router</span><br><span class="line">         |</span><br><span class="line">    意图识别</span><br><span class="line">   /    |    \</span><br><span class="line">  v     v     v</span><br><span class="line">订单   物流   退款</span><br><span class="line">Agent  Agent  Agent</span><br><span class="line">  |     |      |</span><br><span class="line">  v     v      v</span><br><span class="line">处理问题并返回结果</span><br></pre></td></tr></table></figure>
+
+<p>在 LangGraph 中，可以通过 <code>add_conditional_edges()</code> 实现动态路由。</p>
+<p>例如：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> typing <span class="keyword">import</span> <span class="type">Literal</span></span><br><span class="line"><span class="keyword">from</span> langgraph.graph <span class="keyword">import</span> StateGraph, START, END</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">classify</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="comment"># 实际项目中可以使用 LLM 进行意图分类</span></span><br><span class="line">    <span class="keyword">return</span> &#123;<span class="string">&quot;category&quot;</span>: <span class="string">&quot;order&quot;</span>&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">route</span>(<span class="params">state</span>) -&gt; <span class="type">Literal</span>[</span><br><span class="line">    <span class="string">&quot;order_agent&quot;</span>,</span><br><span class="line">    <span class="string">&quot;logistics_agent&quot;</span>,</span><br><span class="line">    <span class="string">&quot;refund_agent&quot;</span></span><br><span class="line">]:</span><br><span class="line">    <span class="keyword">return</span> state[<span class="string">&quot;category&quot;</span>] + <span class="string">&quot;_agent&quot;</span></span><br><span class="line"></span><br><span class="line">builder = StateGraph(State)</span><br><span class="line"></span><br><span class="line">builder.add_node(<span class="string">&quot;classify&quot;</span>, classify)</span><br><span class="line">builder.add_node(<span class="string">&quot;order_agent&quot;</span>, order_agent)</span><br><span class="line">builder.add_node(<span class="string">&quot;logistics_agent&quot;</span>, logistics_agent)</span><br><span class="line">builder.add_node(<span class="string">&quot;refund_agent&quot;</span>, refund_agent)</span><br><span class="line"></span><br><span class="line">builder.add_edge(START, <span class="string">&quot;classify&quot;</span>)</span><br><span class="line"></span><br><span class="line">builder.add_conditional_edges(</span><br><span class="line">    <span class="string">&quot;classify&quot;</span>,</span><br><span class="line">    route</span><br><span class="line">)</span><br><span class="line"></span><br><span class="line">builder.add_edge(<span class="string">&quot;order_agent&quot;</span>, END)</span><br><span class="line">builder.add_edge(<span class="string">&quot;logistics_agent&quot;</span>, END)</span><br><span class="line">builder.add_edge(<span class="string">&quot;refund_agent&quot;</span>, END)</span><br></pre></td></tr></table></figure>
+
+<p>这里的 <code>route()</code> 决定下一步执行哪个节点。</p>
+<p><strong>特点：</strong></p>
+<ul>
+<li>根据用户意图或当前状态动态选择执行路径。</li>
+<li>不同任务可以交给不同 Agent。</li>
+<li>路由逻辑和具体业务处理可以分离。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>智能客服、意图分类、多业务 Agent 分发、不同类型任务的处理入口。</p>
+<h2 id="二、Conditional-Branching：条件分支"><a href="#二、Conditional-Branching：条件分支" class="headerlink" title="二、Conditional Branching：条件分支"></a>二、Conditional Branching：条件分支</h2><p>Routing 通常强调根据任务类型选择处理者。</p>
+<p>Conditional Branching（条件分支）则更加通用：根据当前状态或执行结果，决定接下来走哪条路径。</p>
+<p>例如一个订单处理流程：</p>
+<ul>
+<li>库存充足：继续处理订单。</li>
+<li>库存不足：通知用户。</li>
+<li>用户取消：结束流程。</li>
+</ul>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line">     订单请求</span><br><span class="line">        |</span><br><span class="line">        v</span><br><span class="line">    检查库存</span><br><span class="line">        |</span><br><span class="line">   条件判断</span><br><span class="line">   /      \</span><br><span class="line">  v        v</span><br><span class="line">有库存    无库存</span><br><span class="line">  |        |</span><br><span class="line">  v        v</span><br><span class="line">创建订单  通知用户</span><br><span class="line">  |        |</span><br><span class="line">  v        v</span><br><span class="line"> END      END</span><br></pre></td></tr></table></figure>
+
+<p>实现方式同样可以使用 <code>add_conditional_edges()</code>：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">check_stock</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">return</span> &#123;<span class="string">&quot;available&quot;</span>: <span class="literal">True</span>&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">route_stock</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">if</span> state[<span class="string">&quot;available&quot;</span>]:</span><br><span class="line">        <span class="keyword">return</span> <span class="string">&quot;create_order&quot;</span></span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> <span class="string">&quot;notify_user&quot;</span></span><br><span class="line"></span><br><span class="line">builder.add_conditional_edges(</span><br><span class="line">    <span class="string">&quot;check_stock&quot;</span>,</span><br><span class="line">    route_stock,</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="string">&quot;create_order&quot;</span>: <span class="string">&quot;create_order&quot;</span>,</span><br><span class="line">        <span class="string">&quot;notify_user&quot;</span>: <span class="string">&quot;notify_user&quot;</span></span><br><span class="line">    &#125;</span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<p>与 Routing 的区别：</p>
+<ul>
+<li>Routing 更关注任务应该交给哪个 Agent。</li>
+<li>Conditional Branching 更关注流程应该走哪个分支。</li>
+</ul>
+<p>两者底层可以使用相同的 LangGraph API。</p>
+<p><strong>特点：</strong></p>
+<ul>
+<li>可以根据业务条件控制流程。</li>
+<li>不一定需要 LLM 判断，普通 Python 逻辑就能完成。</li>
+<li>能够将确定性的业务规则与 Agent 决策结合。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>订单处理、权限判断、数据校验、业务审批、异常处理等。</p>
+<h2 id="三、Loop-Cycle：循环执行"><a href="#三、Loop-Cycle：循环执行" class="headerlink" title="三、Loop &#x2F; Cycle：循环执行"></a>三、Loop &#x2F; Cycle：循环执行</h2><p>Agent 与传统工作流一个比较明显的区别，就是它经常需要反复执行，直到任务完成。</p>
+<p>例如：</p>
+<ul>
+<li>生成代码。</li>
+<li>执行测试。</li>
+<li>如果测试失败，修改代码。</li>
+<li>再次执行测试。</li>
+<li>直到测试通过。</li>
+</ul>
+<p>这就是 Loop &#x2F; Cycle（循环执行）。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">   生成代码</span><br><span class="line">       |</span><br><span class="line">       v</span><br><span class="line">    执行测试</span><br><span class="line">       |</span><br><span class="line">    结果判断</span><br><span class="line">   /       \</span><br><span class="line">  v         v</span><br><span class="line">失败        通过</span><br><span class="line">  |          |</span><br><span class="line">  v          v</span><br><span class="line">修改代码     END</span><br><span class="line">  |</span><br><span class="line">  +----&gt; 生成代码</span><br></pre></td></tr></table></figure>
+
+<p>在 LangGraph 中，可以通过普通 Edge 和 Conditional Edge 形成循环。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">generate</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">return</span> &#123;<span class="string">&quot;code&quot;</span>: <span class="string">&quot;generated code&quot;</span>&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">test</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">return</span> &#123;<span class="string">&quot;passed&quot;</span>: <span class="literal">False</span>&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">route_test</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">if</span> state[<span class="string">&quot;passed&quot;</span>]:</span><br><span class="line">        <span class="keyword">return</span> <span class="string">&quot;done&quot;</span></span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> <span class="string">&quot;generate&quot;</span></span><br><span class="line"></span><br><span class="line">builder.add_edge(<span class="string">&quot;generate&quot;</span>, <span class="string">&quot;test&quot;</span>)</span><br><span class="line"></span><br><span class="line">builder.add_conditional_edges(</span><br><span class="line">    <span class="string">&quot;test&quot;</span>,</span><br><span class="line">    route_test,</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="string">&quot;generate&quot;</span>: <span class="string">&quot;generate&quot;</span>,</span><br><span class="line">        <span class="string">&quot;done&quot;</span>: END</span><br><span class="line">    &#125;</span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<p>这里 <code>test</code> 执行完成后，如果没有通过，就重新回到 <code>generate</code>。</p>
+<p>需要注意，循环一定要有退出条件。</p>
+<p>例如最大尝试次数、任务完成标志或者人工终止条件。</p>
+<p>LangGraph 还提供了 <code>recursion_limit</code>，用于限制一次图执行的最大递归步数，避免意外的无限循环。</p>
+<p><strong>特点：</strong></p>
+<ul>
+<li>支持 Agent 反复执行任务。</li>
+<li>可以根据执行结果动态调整后续行为。</li>
+<li>适合需要多轮尝试才能完成的任务。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>代码生成、自动调试、内容修改、复杂问题求解。</p>
+<h2 id="四、Evaluator-Optimizer：评估与优化"><a href="#四、Evaluator-Optimizer：评估与优化" class="headerlink" title="四、Evaluator-Optimizer：评估与优化"></a>四、Evaluator-Optimizer：评估与优化</h2><p>这是 Loop 在 Agent 场景中非常典型的一种应用模式。</p>
+<p>它的核心思路是：</p>
+<p><strong>先生成，再评估，不合格就继续优化。</strong></p>
+<p>例如一个文章生成系统：</p>
+<ul>
+<li>Writer Agent：生成文章。</li>
+<li>Evaluator Agent：检查文章质量。</li>
+<li>如果质量不合格，将修改意见交给 Writer。</li>
+<li>Writer 根据反馈重新生成。</li>
+<li>通过评估后输出最终文章。</li>
+</ul>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line">   Writer Agent</span><br><span class="line">        |</span><br><span class="line">        v</span><br><span class="line">  生成文章初稿</span><br><span class="line">        |</span><br><span class="line">        v</span><br><span class="line"> Evaluator Agent</span><br><span class="line">        |</span><br><span class="line">     质量评估</span><br><span class="line">     /     \</span><br><span class="line">    v       v</span><br><span class="line">  不通过    通过</span><br><span class="line">    |        |</span><br><span class="line">    v        v</span><br><span class="line">返回修改意见  最终文章</span><br><span class="line">    |</span><br><span class="line">    +----&gt; Writer</span><br></pre></td></tr></table></figure>
+
+<p>例如可以从以下几个维度评估文章：</p>
+<ul>
+<li>内容是否完整。</li>
+<li>逻辑是否清晰。</li>
+<li>是否存在事实错误。</li>
+<li>是否符合用户要求。</li>
+<li>语言是否自然。</li>
+</ul>
+<p>简单实现：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">writer</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">return</span> &#123;</span><br><span class="line">        <span class="string">&quot;content&quot;</span>: <span class="string">&quot;文章初稿&quot;</span></span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">evaluator</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="comment"># 实际项目中可以使用 LLM 评估</span></span><br><span class="line">    score = evaluate_content(state[<span class="string">&quot;content&quot;</span>])</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> &#123;</span><br><span class="line">        <span class="string">&quot;score&quot;</span>: score,</span><br><span class="line">        <span class="string">&quot;passed&quot;</span>: score &gt;= <span class="number">80</span></span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">route_result</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">if</span> state[<span class="string">&quot;passed&quot;</span>]:</span><br><span class="line">        <span class="keyword">return</span> <span class="string">&quot;done&quot;</span></span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> <span class="string">&quot;writer&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>然后将 <code>evaluator</code> 通过条件边连接到 <code>writer</code> 或 <code>END</code>。</p>
+<p><strong>特点：</strong></p>
+<ul>
+<li>生成与评估职责分离。</li>
+<li>可以根据反馈不断改进结果。</li>
+<li>可以设置评分阈值和最大迭代次数。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>文章生成、代码生成、报告撰写、答案质量检查、复杂任务规划。</p>
+<p>需要注意，Evaluator-Optimizer 本身是一种工作流设计模式，而不是 LangGraph 的独立 API。</p>
+<h2 id="五、Human-in-the-Loop：人工介入"><a href="#五、Human-in-the-Loop：人工介入" class="headerlink" title="五、Human-in-the-Loop：人工介入"></a>五、Human-in-the-Loop：人工介入</h2><p>Agent 并不是所有事情都应该自己决定。</p>
+<p>尤其涉及高风险操作时，例如：</p>
+<ul>
+<li>删除数据库记录。</li>
+<li>发送重要邮件。</li>
+<li>执行支付操作。</li>
+<li>发布文章。</li>
+<li>修改生产环境配置。</li>
+</ul>
+<p>让 Agent 完全自主执行，显然不太稳妥。</p>
+<p>Human-in-the-Loop（HITL）就是在关键步骤加入人工审核。</p>
+<p>例如一个自动发布文章的 Agent：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line">   生成文章</span><br><span class="line">       |</span><br><span class="line">       v</span><br><span class="line">    内容审核</span><br><span class="line">       |</span><br><span class="line">       v</span><br><span class="line">   等待人工确认</span><br><span class="line">       |</span><br><span class="line">   /       \</span><br><span class="line">  v         v</span><br><span class="line">同意       拒绝</span><br><span class="line">  |         |</span><br><span class="line">  v         v</span><br><span class="line">发布文章   修改文章</span><br><span class="line">  |         |</span><br><span class="line">  v         v</span><br><span class="line"> END      重新审核</span><br></pre></td></tr></table></figure>
+
+<p>在 LangGraph 中，可以通过 <code>interrupt()</code> 暂停执行。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> langgraph.types <span class="keyword">import</span> interrupt</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">approval_node</span>(<span class="params">state</span>):</span><br><span class="line">    approved = interrupt(&#123;</span><br><span class="line">        <span class="string">&quot;message&quot;</span>: <span class="string">&quot;是否允许发布文章？&quot;</span>,</span><br><span class="line">        <span class="string">&quot;content&quot;</span>: state[<span class="string">&quot;content&quot;</span>]</span><br><span class="line">    &#125;)</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> &#123;</span><br><span class="line">        <span class="string">&quot;approved&quot;</span>: approved</span><br><span class="line">    &#125;</span><br></pre></td></tr></table></figure>
+
+<p>当执行到 <code>interrupt()</code> 时，Graph 会暂停，并将需要人工处理的信息返回给调用方。</p>
+<p>人工确认后，再恢复执行。</p>
+<p><strong>特点：</strong></p>
+<ul>
+<li>关键操作可以加入人工审核。</li>
+<li>人工可以批准、拒绝或修改执行参数。</li>
+<li>可以与自动化流程结合，而不需要人工参与每一个步骤。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>内容发布、支付审批、数据删除、邮件发送、生产环境操作等。</p>
+<h2 id="六、Interrupt-Resume：中断与恢复"><a href="#六、Interrupt-Resume：中断与恢复" class="headerlink" title="六、Interrupt &#x2F; Resume：中断与恢复"></a>六、Interrupt &#x2F; Resume：中断与恢复</h2><p>Interrupt &#x2F; Resume 和 Human-in-the-Loop 经常一起出现，但它们关注的角度不一样。</p>
+<p>HITL 是一种设计模式，强调人工参与。</p>
+<p>Interrupt &#x2F; Resume 则是具体的执行机制，强调如何暂停和恢复 Graph。</p>
+<p>例如：</p>
+<p>一个 Agent 正在处理用户的预订请求，需要先确认用户是否同意最终价格。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line">开始执行</span><br><span class="line">    |</span><br><span class="line">    v</span><br><span class="line">计算预订价格</span><br><span class="line">    |</span><br><span class="line">    v</span><br><span class="line">interrupt()</span><br><span class="line">    |</span><br><span class="line">    v</span><br><span class="line">暂停 Graph</span><br><span class="line">    |</span><br><span class="line">等待用户确认</span><br><span class="line">    |</span><br><span class="line">    v</span><br><span class="line">Command(resume)</span><br><span class="line">    |</span><br><span class="line">    v</span><br><span class="line">继续执行</span><br><span class="line">    |</span><br><span class="line">    v</span><br><span class="line">完成预订</span><br></pre></td></tr></table></figure>
+
+<p>恢复执行时，可以使用：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> langgraph.types <span class="keyword">import</span> Command</span><br><span class="line"></span><br><span class="line">config = &#123;</span><br><span class="line">    <span class="string">&quot;configurable&quot;</span>: &#123;</span><br><span class="line">        <span class="string">&quot;thread_id&quot;</span>: <span class="string">&quot;booking-001&quot;</span></span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment"># 首次执行</span></span><br><span class="line">result = graph.invoke(</span><br><span class="line">    &#123;<span class="string">&quot;request&quot;</span>: <span class="string">&quot;预订酒店&quot;</span>&#125;,</span><br><span class="line">    config=config</span><br><span class="line">)</span><br><span class="line"></span><br><span class="line"><span class="comment"># 用户确认后恢复</span></span><br><span class="line">result = graph.invoke(</span><br><span class="line">    Command(resume=<span class="literal">True</span>),</span><br><span class="line">    config=config</span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<p>这里有几个重要细节：</p>
+<ol>
+<li>Graph 需要配置 Checkpointer。</li>
+<li>暂停和恢复需要使用相同的 <code>thread_id</code>。</li>
+<li>恢复时通过 <code>Command(resume=...)</code> 传入人工反馈。</li>
+<li>恢复执行时，包含 interrupt 的节点会从节点开头重新执行，因此需要注意外部副作用和幂等性。</li>
+</ol>
+<p><strong>特点：</strong></p>
+<ul>
+<li>可以暂停长时间运行的任务。</li>
+<li>可以等待用户输入或外部系统反馈。</li>
+<li>恢复后可以继续之前的执行流程。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>人工审批、异步任务、外部 API 回调、需要用户补充信息的工作流。</p>
+<h2 id="七、Retry-Fallback：重试与降级"><a href="#七、Retry-Fallback：重试与降级" class="headerlink" title="七、Retry &#x2F; Fallback：重试与降级"></a>七、Retry &#x2F; Fallback：重试与降级</h2><p>Agent 执行过程中，难免遇到各种异常：</p>
+<ul>
+<li>API 调用超时。</li>
+<li>模型服务暂时不可用。</li>
+<li>数据库连接失败。</li>
+<li>第三方服务返回错误。</li>
+</ul>
+<p>对于这些问题，不一定要直接终止整个 Graph。</p>
+<p>可以使用 Retry（重试）和 Fallback（降级）机制。</p>
+<p>例如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line"> 调用模型 API</span><br><span class="line">      |</span><br><span class="line">      v</span><br><span class="line">   执行成功？</span><br><span class="line">   /      \</span><br><span class="line">  v        v</span><br><span class="line">成功       失败</span><br><span class="line">  |         |</span><br><span class="line">  v         v</span><br><span class="line"> 返回     Retry</span><br><span class="line">            |</span><br><span class="line">        达到重试上限？</span><br><span class="line">         /       \</span><br><span class="line">        v         v</span><br><span class="line">      否          是</span><br><span class="line">      |            |</span><br><span class="line">      v            v</span><br><span class="line">    重试       Fallback</span><br><span class="line">                  |</span><br><span class="line">                  v</span><br><span class="line">               备用模型</span><br></pre></td></tr></table></figure>
+
+<p>LangGraph 支持通过 <code>RetryPolicy</code> 为节点配置重试策略。</p>
+<p>例如：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> langgraph.types <span class="keyword">import</span> RetryPolicy</span><br><span class="line"></span><br><span class="line">builder.add_node(</span><br><span class="line">    <span class="string">&quot;call_api&quot;</span>,</span><br><span class="line">    call_api,</span><br><span class="line">    retry_policy=RetryPolicy(</span><br><span class="line">        max_attempts=<span class="number">3</span></span><br><span class="line">    )</span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<p>对于 Fallback，可以在业务逻辑中自行实现：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">call_model</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">try</span>:</span><br><span class="line">        result = primary_model.invoke(state[<span class="string">&quot;input&quot;</span>])</span><br><span class="line">    <span class="keyword">except</span> Exception:</span><br><span class="line">        result = backup_model.invoke(state[<span class="string">&quot;input&quot;</span>])</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> &#123;</span><br><span class="line">        <span class="string">&quot;result&quot;</span>: result</span><br><span class="line">    &#125;</span><br></pre></td></tr></table></figure>
+
+<p>Retry 和 Fallback 的区别：</p>
+<ul>
+<li>Retry：同一个操作失败后，再尝试执行。</li>
+<li>Fallback：当前方案不可用时，切换到备用方案。</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>提高系统对临时故障的容忍能力。</li>
+<li>减少偶发错误对整个流程的影响。</li>
+<li>可以结合超时、备用服务和异常处理使用。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>模型 API 调用、第三方服务、数据库操作、网络请求等。</p>
+<p>注意：重试并不意味着所有操作都可以安全地重复执行。对于支付、发邮件、创建订单等有副作用的操作，需要设计幂等机制，避免重复执行造成问题。</p>
+<h2 id="八、Termination：终止与退出控制"><a href="#八、Termination：终止与退出控制" class="headerlink" title="八、Termination：终止与退出控制"></a>八、Termination：终止与退出控制</h2><p>前面介绍了路由、循环、重试和中断。</p>
+<p>但还有一个问题：</p>
+<p><strong>什么时候应该真正结束整个 Agent 任务？</strong></p>
+<p>一个 Agent 可能持续执行多个节点，也可能在多个 Agent 之间来回交接。</p>
+<p>如果没有明确的退出条件，就容易出现无意义的循环，甚至不断消耗 Token 和 API 资源。</p>
+<p>常见的结束条件包括：</p>
+<ul>
+<li>任务已经完成。</li>
+<li>达到最大执行次数。</li>
+<li>用户主动取消。</li>
+<li>发生无法恢复的异常。</li>
+<li>达到预设的预算或时间限制。</li>
+</ul>
+<p>例如一个自动代码修复 Agent：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line">   生成代码</span><br><span class="line">       |</span><br><span class="line">       v</span><br><span class="line">    执行测试</span><br><span class="line">       |</span><br><span class="line">   判断执行结果</span><br><span class="line">   /          \</span><br><span class="line">  v            v</span><br><span class="line">测试通过      测试失败</span><br><span class="line">  |             |</span><br><span class="line">  v             v</span><br><span class="line"> END         检查次数</span><br><span class="line">             /     \</span><br><span class="line">            v       v</span><br><span class="line">          未超限   已超限</span><br><span class="line">            |       |</span><br><span class="line">            v       v</span><br><span class="line">         重新生成   失败退出</span><br></pre></td></tr></table></figure>
+
+<p>可以在 State 中记录执行次数：</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">check_result</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">if</span> state[<span class="string">&quot;passed&quot;</span>]:</span><br><span class="line">        <span class="keyword">return</span> <span class="string">&quot;success&quot;</span></span><br><span class="line"></span><br><span class="line">    <span class="keyword">if</span> state[<span class="string">&quot;retry_count&quot;</span>] &gt;= <span class="number">3</span>:</span><br><span class="line">        <span class="keyword">return</span> <span class="string">&quot;failed&quot;</span></span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> <span class="string">&quot;retry&quot;</span></span><br></pre></td></tr></table></figure>
+
+<p>另外，LangGraph 提供了 <code>END</code> 作为图执行的结束节点，也可以使用 <code>recursion_limit</code> 限制单次执行的最大步数。</p>
+<p>需要区分：</p>
+<ul>
+<li><code>END</code>：明确结束当前 Graph 流程。</li>
+<li><code>recursion_limit</code>：执行步数保护上限，不是业务成功条件。</li>
+<li><code>interrupt()</code>：暂停等待，不等于结束。</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>明确任务完成条件。</li>
+<li>避免无限循环和无效调用。</li>
+<li>控制执行成本和资源消耗。</li>
+</ul>
+<p><strong>适合场景：</strong></p>
+<p>所有需要循环、动态路由或多 Agent 协作的复杂工作流。</p>
+<hr>
+<h2 id="九、8-种流程控制机制对比"><a href="#九、8-种流程控制机制对比" class="headerlink" title="九、8 种流程控制机制对比"></a>九、8 种流程控制机制对比</h2><p>把前面介绍的 8 种机制放在一起：</p>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>核心作用</th>
+<th>主要控制方式</th>
+<th>典型场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Routing</td>
+<td>选择处理者</td>
+<td>动态路由</td>
+<td>意图分发</td>
+</tr>
+<tr>
+<td>Conditional Branching</td>
+<td>选择执行分支</td>
+<td>条件判断</td>
+<td>业务流程</td>
+</tr>
+<tr>
+<td>Loop &#x2F; Cycle</td>
+<td>重复执行</td>
+<td>循环跳转</td>
+<td>自动调试</td>
+</tr>
+<tr>
+<td>Evaluator-Optimizer</td>
+<td>反复优化结果</td>
+<td>评估 + 反馈</td>
+<td>内容生成</td>
+</tr>
+<tr>
+<td>Human-in-the-Loop</td>
+<td>人工参与决策</td>
+<td>人工审批</td>
+<td>高风险操作</td>
+</tr>
+<tr>
+<td>Interrupt &#x2F; Resume</td>
+<td>暂停与恢复</td>
+<td>中断 + 恢复</td>
+<td>异步审批</td>
+</tr>
+<tr>
+<td>Retry &#x2F; Fallback</td>
+<td>异常恢复</td>
+<td>重试 + 降级</td>
+<td>API 调用</td>
+</tr>
+<tr>
+<td>Termination</td>
+<td>结束执行</td>
+<td>退出条件</td>
+<td>任务收尾</td>
+</tr>
+</tbody></table>
+<h3 id="容易混淆的几个概念"><a href="#容易混淆的几个概念" class="headerlink" title="容易混淆的几个概念"></a>容易混淆的几个概念</h3><p><strong>1. Routing vs Conditional Branching</strong></p>
+<p>Routing 更关注任务分发给谁。</p>
+<p>Conditional Branching 更关注下一步走哪条执行路径。</p>
+<p>但从实现上看，两者都可以通过 Conditional Edge 完成。</p>
+<p><strong>2. Loop vs Evaluator-Optimizer</strong></p>
+<p>Loop 是一种通用的循环执行结构。</p>
+<p>Evaluator-Optimizer 是一种具体的应用模式，通过评估结果决定是否继续循环优化。</p>
+<p><strong>3. Human-in-the-Loop vs Interrupt &#x2F; Resume</strong></p>
+<p>HITL 是人工参与的设计模式。</p>
+<p>Interrupt &#x2F; Resume 是实现暂停和恢复的机制。</p>
+<p>一个 HITL 流程通常可以使用 Interrupt &#x2F; Resume 实现。</p>
+<p><strong>4. Retry vs Loop</strong></p>
+<p>Retry 主要用于处理执行失败或临时异常。</p>
+<p>Loop 则可以是正常业务逻辑的一部分，例如不断生成和优化内容。</p>
+<p>两者都可能重复执行，但目的不同。</p>
+<p><strong>5. Interrupt vs Termination</strong></p>
+<p>Interrupt 是暂停，后续还可以恢复。</p>
+<p>Termination 是结束当前执行流程。</p>
+<p>这两个概念不要混在一起。</p>
+<h2 id="十、在-LangGraph-中如何实现？"><a href="#十、在-LangGraph-中如何实现？" class="headerlink" title="十、在 LangGraph 中如何实现？"></a>十、在 LangGraph 中如何实现？</h2><p>上面介绍的是流程控制模式，实际开发中主要依赖以下机制。</p>
+<table>
+<thead>
+<tr>
+<th>LangGraph API &#x2F; 机制</th>
+<th>主要作用</th>
+<th>对应场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>add_edge()</code></td>
+<td>固定执行顺序</td>
+<td>Sequence</td>
+</tr>
+<tr>
+<td><code>add_conditional_edges()</code></td>
+<td>条件路由和分支</td>
+<td>Routing、Branching</td>
+</tr>
+<tr>
+<td><code>Command</code></td>
+<td>更新状态并动态跳转</td>
+<td>动态控制流</td>
+</tr>
+<tr>
+<td><code>Send</code></td>
+<td>动态分发任务</td>
+<td>并行执行</td>
+</tr>
+<tr>
+<td><code>interrupt()</code></td>
+<td>暂停 Graph</td>
+<td>Human-in-the-Loop</td>
+</tr>
+<tr>
+<td><code>Command(resume=...)</code></td>
+<td>恢复暂停的执行</td>
+<td>Interrupt &#x2F; Resume</td>
+</tr>
+<tr>
+<td><code>RetryPolicy</code></td>
+<td>配置节点重试</td>
+<td>Retry</td>
+</tr>
+<tr>
+<td><code>Checkpointer</code></td>
+<td>保存和恢复执行状态</td>
+<td>Persistence</td>
+</tr>
+<tr>
+<td><code>END</code></td>
+<td>结束 Graph</td>
+<td>Termination</td>
+</tr>
+<tr>
+<td><code>recursion_limit</code></td>
+<td>限制执行步数</td>
+<td>防止无限循环</td>
+</tr>
+</tbody></table>
+<p>这里特别介绍几个经常用到的机制。</p>
+<h3 id="1-Conditional-Edge"><a href="#1-Conditional-Edge" class="headerlink" title="1. Conditional Edge"></a>1. Conditional Edge</h3><p>适合大部分普通的条件路由。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">builder.add_conditional_edges(</span><br><span class="line">    <span class="string">&quot;router&quot;</span>,</span><br><span class="line">    route_function</span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<p>优点是路由逻辑和节点执行逻辑分离，Graph 结构也比较直观。</p>
+<h3 id="2-Command"><a href="#2-Command" class="headerlink" title="2. Command"></a>2. Command</h3><p>当一个节点既需要更新 State，又需要决定下一步执行哪个节点时，可以使用 Command。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> langgraph.types <span class="keyword">import</span> Command</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">router</span>(<span class="params">state</span>):</span><br><span class="line">    <span class="keyword">if</span> state[<span class="string">&quot;category&quot;</span>] == <span class="string">&quot;order&quot;</span>:</span><br><span class="line">        <span class="keyword">return</span> Command(</span><br><span class="line">            update=&#123;<span class="string">&quot;status&quot;</span>: <span class="string">&quot;processing&quot;</span>&#125;,</span><br><span class="line">            goto=<span class="string">&quot;order_agent&quot;</span></span><br><span class="line">        )</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> Command(</span><br><span class="line">        update=&#123;<span class="string">&quot;status&quot;</span>: <span class="string">&quot;processing&quot;</span>&#125;,</span><br><span class="line">        goto=<span class="string">&quot;general_agent&quot;</span></span><br><span class="line">    )</span><br></pre></td></tr></table></figure>
+
+<p>相比单独使用 Conditional Edge，Command 可以在节点内部同时完成状态更新和控制流跳转。</p>
+<h3 id="3-interrupt"><a href="#3-interrupt" class="headerlink" title="3. interrupt()"></a>3. interrupt()</h3><p>适合需要暂停等待外部输入的流程。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> langgraph.types <span class="keyword">import</span> interrupt</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">approval</span>(<span class="params">state</span>):</span><br><span class="line">    approved = interrupt(<span class="string">&quot;是否确认执行？&quot;</span>)</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> &#123;</span><br><span class="line">        <span class="string">&quot;approved&quot;</span>: approved</span><br><span class="line">    &#125;</span><br></pre></td></tr></table></figure>
+
+<p>配合 Checkpointer 和 <code>Command(resume=...)</code>，可以实现真正的暂停与恢复。</p>
+<h3 id="4-Checkpointer"><a href="#4-Checkpointer" class="headerlink" title="4. Checkpointer"></a>4. Checkpointer</h3><p>Checkpointer 本身不是一种流程控制模式，但它是持久化执行、Interrupt &#x2F; Resume 和故障恢复的重要基础。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">from</span> langgraph.checkpoint.memory <span class="keyword">import</span> InMemorySaver</span><br><span class="line"></span><br><span class="line">checkpointer = InMemorySaver()</span><br><span class="line"></span><br><span class="line">graph = builder.<span class="built_in">compile</span>(</span><br><span class="line">    checkpointer=checkpointer</span><br><span class="line">)</span><br></pre></td></tr></table></figure>
+
+<p>生产环境通常应该使用持久化的 Checkpointer，而不是仅保存在内存中的实现。</p>
+<p>官方文档：</p>
+<ul>
+<li><a target="_blank" rel="noopener" href="https://docs.langchain.com/oss/python/langgraph/graph-api">Graph API</a></li>
+<li><a target="_blank" rel="noopener" href="https://docs.langchain.com/oss/python/langgraph/interrupts">Interrupts</a></li>
+<li><a target="_blank" rel="noopener" href="https://docs.langchain.com/oss/python/langgraph/persistence">Persistence</a></li>
+<li><a target="_blank" rel="noopener" href="https://docs.langchain.com/oss/python/langgraph/use-graph-api">Build checklist for the Graph API</a></li>
+</ul>
+<h2 id="十一、最后总结"><a href="#十一、最后总结" class="headerlink" title="十一、最后总结"></a>十一、最后总结</h2><p>如果把一个 Agent 系统看成一个团队：</p>
+<ul>
+<li><strong>编排架构</strong>：决定团队怎么组织，谁负责管理。</li>
+<li><strong>协作机制</strong>：决定团队成员怎么分工、沟通和交接。</li>
+<li><strong>流程控制</strong>：决定任务怎么执行、什么时候继续、暂停或结束。</li>
+</ul>
+<p>这三部分组合起来，才构成一个完整的 Agent 系统。</p>
+<p>回顾一下这三篇文章：</p>
+<table>
+<thead>
+<tr>
+<th>分类</th>
+<th>解决的问题</th>
+<th>代表概念</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Architecture</td>
+<td>Agent 怎么组织？</td>
+<td>Supervisor、Network、Swarm、Router</td>
+</tr>
+<tr>
+<td>Collaboration</td>
+<td>Agent 怎么协作？</td>
+<td>Subagent、Subgraph、Handoff、Shared State</td>
+</tr>
+<tr>
+<td>Control Flow</td>
+<td>Agent 怎么执行？</td>
+<td>Routing、Loop、Interrupt、Retry</td>
+</tr>
+</tbody></table>
+<p>实际开发时，不需要把所有机制都用上。</p>
+<p>简单任务使用固定流程就够了；需要动态决策时再引入路由；需要反复优化时再增加循环；涉及重要操作时加入人工审核。</p>
+<p><strong>好的 Agent 架构，不是把所有控制机制都堆进去，而是让每一步执行都有明确的目的、边界和退出条件。</strong></p>
+<p>这也是 LangGraph 相比单纯使用一个 Agent + Tool Calling，更值得关注的地方。</p>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -2846,354 +3379,6 @@
 </tbody></table>
 <hr>
 <p>下一篇：《深入浅出 MCP 系列教程（四）：进阶能力》，将详解 Sampling 反向模型调用、Roots 资源沙箱、完整通知体系、错误模型与协议扩展机制。</p>
-
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2026/11/04/MCP-Core-Primitives-Tools-Resources-Prompts/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Jack">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Jack N @ GitHub">
-      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Jack N @ GitHub">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/11/04/MCP-Core-Primitives-Tools-Resources-Prompts/" class="post-title-link" itemprop="url">深入浅出 MCP 系列教程（二）：三大核心原语实战</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2026-11-04 09:00:00" itemprop="dateCreated datePublished" datetime="2026-11-04T09:00:00+08:00">2026-11-04</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <blockquote>
-<p>本系列共 5 篇。上一篇讲解了协议基础与架构设计，本篇深入 MCP 的三大核心原语：Resources（资源）、Tools（工具）、Prompts（提示模板），覆盖完整规范、字段、调用链路、校验规则与典型踩坑点。</p>
-</blockquote>
-<h2 id="一、为什么拆成三类，而不是全部打包成”函数”"><a href="#一、为什么拆成三类，而不是全部打包成”函数”" class="headerlink" title="一、为什么拆成三类，而不是全部打包成”函数”"></a>一、为什么拆成三类，而不是全部打包成”函数”</h2><p>MCP 刻意把 Agent 和外部交互拆成三类，这是区别于普通 function calling 的核心：</p>
-<ul>
-<li><strong>Resources：只读上下文源</strong>——把外部世界的信息送入模型，不产生副作用；支持 URI 寻址、变更订阅；</li>
-<li><strong>Tools：可执行动作</strong>——调用后可能修改外部状态；带输入 JSON Schema，高危动作需要 Host 侧人工审批；</li>
-<li><strong>Prompts：预编排任务模板</strong>——封装 system prompt、参数占位、子任务编排，提供可复用的任务入口。</li>
-</ul>
-<p>一个 MCP Server 可以只实现其中任意一个或多个，在 <code>initialize</code> 阶段通过 capabilities 声明：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">&quot;capabilities&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;tools&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span><span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;resources&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span> <span class="attr">&quot;subscribe&quot;</span><span class="punctuation">:</span> <span class="literal"><span class="keyword">true</span></span> <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;prompts&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span><span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<p>只要能力没有在双方协商交集里存在，Host 就绝对不能发起对应系列的请求。</p>
-<h2 id="二、Resources（资源）——-只读上下文"><a href="#二、Resources（资源）——-只读上下文" class="headerlink" title="二、Resources（资源）—— 只读上下文"></a>二、Resources（资源）—— 只读上下文</h2><h3 id="2-1-核心概念：Resource-URI"><a href="#2-1-核心概念：Resource-URI" class="headerlink" title="2.1 核心概念：Resource URI"></a>2.1 核心概念：Resource URI</h3><p>Resources 的设计思想：任何一条可被模型消费的信息，都拥有一个全局可定位的 URI，类似浏览器的 URL，但不局限于 HTTP。</p>
-<p>官方推荐的常见 scheme：</p>
-<ul>
-<li><code>file://</code>：本地文件</li>
-<li><code>postgres://</code>：数据库表&#x2F;记录</li>
-<li><code>git://</code>：仓库提交、分支、diff</li>
-<li><code>notion://</code>：Notion 页面</li>
-<li><code>slack://</code>：会话消息</li>
-</ul>
-<p><strong>URI 的所有权属于 Server</strong>：只有暴露这个资源的 Server 知道如何解析它。Host 只把 URI 当成不透明字符串，不会自己去解析、访问。Host 拿着 URI 调用 <code>resources/read</code>，由 Server 去读取对应内容。</p>
-<h3 id="2-2-Resource-对象完整字段"><a href="#2-2-Resource-对象完整字段" class="headerlink" title="2.2 Resource 对象完整字段"></a>2.2 Resource 对象完整字段</h3><table>
-<thead>
-<tr>
-<th>字段</th>
-<th>类型</th>
-<th>是否必填</th>
-<th>说明</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>uri</code></td>
-<td>string</td>
-<td>✅</td>
-<td>资源唯一标识 URI</td>
-</tr>
-<tr>
-<td><code>name</code></td>
-<td>string</td>
-<td>✅</td>
-<td>人类可读名称，给用户&#x2F;模型识别</td>
-</tr>
-<tr>
-<td><code>description</code></td>
-<td>string</td>
-<td>❌</td>
-<td>资源描述，推荐填写，辅助 LLM 判断要不要读取</td>
-</tr>
-<tr>
-<td><code>mimeType</code></td>
-<td>string</td>
-<td>❌</td>
-<td>MIME 类型，如 <code>text/markdown</code>，方便 Host 做渲染、截断</td>
-</tr>
-</tbody></table>
-<h3 id="2-3-完整调用链路"><a href="#2-3-完整调用链路" class="headerlink" title="2.3 完整调用链路"></a>2.3 完整调用链路</h3><p>资源相关标准 method：</p>
-<ol>
-<li><code>resources/list</code>：列出所有可访问资源</li>
-<li><code>resources/read</code>：根据 URI 读取资源内容</li>
-<li><code>resources/subscribe</code>：订阅某个 URI 的变更（需要 <code>resources.subscribe: true</code>）</li>
-<li><code>resources/unsubscribe</code>：取消订阅</li>
-<li><code>notifications/resources/updated</code>：服务端推送变更通知（无 id）</li>
-</ol>
-<p>读取示例：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;jsonrpc&quot;</span><span class="punctuation">:</span> <span class="string">&quot;2.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;res-read-01&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;method&quot;</span><span class="punctuation">:</span> <span class="string">&quot;resources/read&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;params&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span> <span class="attr">&quot;uri&quot;</span><span class="punctuation">:</span> <span class="string">&quot;file:///project/README.md&quot;</span> <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<p>返回的核心是 <code>contents</code> 数组，一条资源可以返回多个内容块：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;jsonrpc&quot;</span><span class="punctuation">:</span> <span class="string">&quot;2.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;res-read-01&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;result&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;contents&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span></span><br><span class="line">      <span class="punctuation">&#123;</span></span><br><span class="line">        <span class="attr">&quot;uri&quot;</span><span class="punctuation">:</span> <span class="string">&quot;file:///project/README.md&quot;</span><span class="punctuation">,</span></span><br><span class="line">        <span class="attr">&quot;mimeType&quot;</span><span class="punctuation">:</span> <span class="string">&quot;text/markdown&quot;</span><span class="punctuation">,</span></span><br><span class="line">        <span class="attr">&quot;text&quot;</span><span class="punctuation">:</span> <span class="string">&quot;# Demo Project\nThis is a test project.&quot;</span></span><br><span class="line">      <span class="punctuation">&#125;</span></span><br><span class="line">    <span class="punctuation">]</span></span><br><span class="line">  <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<blockquote>
-<p>内容类型分两种：<code>text</code>（文本）、<code>blob</code>（base64 二进制，图片、PDF）。同一个内容块不能同时存在 text 和 blob。</p>
-</blockquote>
-<p>订阅成功之后，文件发生修改时 Server 主动推送一条通知，不需要 Client 轮询：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;jsonrpc&quot;</span><span class="punctuation">:</span> <span class="string">&quot;2.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;method&quot;</span><span class="punctuation">:</span> <span class="string">&quot;notifications/resources/updated&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;params&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span> <span class="attr">&quot;uri&quot;</span><span class="punctuation">:</span> <span class="string">&quot;file:///project/README.md&quot;</span> <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<p>Host 收到通知后，按需再次调用 <code>resources/read</code> 拉取最新版本。</p>
-<h3 id="2-4-约束与安全边界"><a href="#2-4-约束与安全边界" class="headerlink" title="2.4 约束与安全边界"></a>2.4 约束与安全边界</h3><ol>
-<li><strong>只读语义约定</strong>：协议层面约定 Resources 不应产生副作用；这是语义约束，不是强制技术锁，靠实现遵守；</li>
-<li><strong>Roots 边界</strong>：如果协商开启 <code>roots</code>，Server 必须拒绝根以外的 URI 读取；</li>
-<li><strong>超大内容处理</strong>：几十 MB 的文件直接返回会瞬间耗尽上下文窗口；通常策略是截断 + 摘要 + 分页；</li>
-<li><strong>不可信数据</strong>：资源返回的文本属于外部不可信输入，存在提示注入风险，Host 需要做隔离、标记边界；</li>
-<li><strong>订阅是会话级</strong>：会话断开订阅自动失效，重连后需要重新订阅。</li>
-</ol>
-<h3 id="2-5-典型踩坑"><a href="#2-5-典型踩坑" class="headerlink" title="2.5 典型踩坑"></a>2.5 典型踩坑</h3><ul>
-<li>不要把动态查询塞进工具里，能用资源读就优先资源；但高频变更资源（实时日志）持续推送会压垮通道，适合分页拉取而不是订阅；</li>
-<li>URI 不要硬编码、不要让 LLM 自由构造不受控的 URI。</li>
-</ul>
-<h2 id="三、Tools（工具）——-带副作用的动作"><a href="#三、Tools（工具）——-带副作用的动作" class="headerlink" title="三、Tools（工具）—— 带副作用的动作"></a>三、Tools（工具）—— 带副作用的动作</h2><p>Tools 是大家最熟悉、面试最高频的原语。工具代表”执行动作”：增删改、发送消息、创建工单、执行 SQL、部署服务。</p>
-<h3 id="3-1-Tool-对象完整字段"><a href="#3-1-Tool-对象完整字段" class="headerlink" title="3.1 Tool 对象完整字段"></a>3.1 Tool 对象完整字段</h3><table>
-<thead>
-<tr>
-<th>字段</th>
-<th>类型</th>
-<th>必填</th>
-<th>说明</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>name</code></td>
-<td>string</td>
-<td>✅</td>
-<td>唯一名称，LLM 依靠这个名字调用</td>
-</tr>
-<tr>
-<td><code>description</code></td>
-<td>string</td>
-<td>✅</td>
-<td>给 LLM 看的自然语言描述，写得差模型就不会正确调用</td>
-</tr>
-<tr>
-<td><code>inputSchema</code></td>
-<td>object</td>
-<td>✅</td>
-<td>JSON Schema，严格定义入参结构、类型、必填项</td>
-</tr>
-</tbody></table>
-<blockquote>
-<p>注意：没有 outputSchema。协议不强制约束返回结构，返回内容由业务决定。</p>
-</blockquote>
-<p>示例 Tool 定义：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;name&quot;</span><span class="punctuation">:</span> <span class="string">&quot;create_ticket&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;description&quot;</span><span class="punctuation">:</span> <span class="string">&quot;创建 IT 工单，用于提交故障申请，需要标题和描述，可选优先级&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;inputSchema&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;object&quot;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;properties&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">      <span class="attr">&quot;title&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span> <span class="attr">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;string&quot;</span><span class="punctuation">,</span> <span class="attr">&quot;description&quot;</span><span class="punctuation">:</span> <span class="string">&quot;工单标题&quot;</span> <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">      <span class="attr">&quot;content&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span> <span class="attr">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;string&quot;</span><span class="punctuation">,</span> <span class="attr">&quot;description&quot;</span><span class="punctuation">:</span> <span class="string">&quot;故障详细描述&quot;</span> <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">      <span class="attr">&quot;priority&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">        <span class="attr">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;string&quot;</span><span class="punctuation">,</span></span><br><span class="line">        <span class="attr">&quot;enum&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;low&quot;</span><span class="punctuation">,</span> <span class="string">&quot;medium&quot;</span><span class="punctuation">,</span> <span class="string">&quot;high&quot;</span><span class="punctuation">]</span><span class="punctuation">,</span></span><br><span class="line">        <span class="attr">&quot;default&quot;</span><span class="punctuation">:</span> <span class="string">&quot;medium&quot;</span></span><br><span class="line">      <span class="punctuation">&#125;</span></span><br><span class="line">    <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;required&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span><span class="string">&quot;title&quot;</span><span class="punctuation">,</span> <span class="string">&quot;content&quot;</span><span class="punctuation">]</span></span><br><span class="line">  <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<h3 id="3-2-调用链路"><a href="#3-2-调用链路" class="headerlink" title="3.2 调用链路"></a>3.2 调用链路</h3><p>标准 method：<code>tools/list</code>（列出工具）、<code>tools/call</code>（执行工具）、<code>notifications/tools/list_changed</code>（工具列表动态变更推送）。</p>
-<p>调用示例：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;jsonrpc&quot;</span><span class="punctuation">:</span> <span class="string">&quot;2.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;tool-call-01&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;method&quot;</span><span class="punctuation">:</span> <span class="string">&quot;tools/call&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;params&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;name&quot;</span><span class="punctuation">:</span> <span class="string">&quot;create_ticket&quot;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;arguments&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">      <span class="attr">&quot;title&quot;</span><span class="punctuation">:</span> <span class="string">&quot;服务无法启动&quot;</span><span class="punctuation">,</span></span><br><span class="line">      <span class="attr">&quot;content&quot;</span><span class="punctuation">:</span> <span class="string">&quot;后端服务启动时报端口占用&quot;</span><span class="punctuation">,</span></span><br><span class="line">      <span class="attr">&quot;priority&quot;</span><span class="punctuation">:</span> <span class="string">&quot;high&quot;</span></span><br><span class="line">    <span class="punctuation">&#125;</span></span><br><span class="line">  <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<p>返回的 <code>content</code> 数组支持多种类型：<code>text</code>、<code>image</code>、<code>resource</code>（内嵌一条资源）。失败返回走标准 JSON-RPC error。</p>
-<h3 id="3-3-工具审批流（非常关键）"><a href="#3-3-工具审批流（非常关键）" class="headerlink" title="3.3 工具审批流（非常关键）"></a>3.3 工具审批流（非常关键）</h3><p>MCP <strong>没有内置”审批弹窗”报文</strong>，但规范定义了协作模式：</p>
-<ol>
-<li>Server 收到 <code>tools/call</code>，识别这是高危操作（删除、写库、发邮件）；</li>
-<li>Server <strong>不能直接弹出窗口</strong>，它只能正常返回结果或通过语义提示；</li>
-<li>真正的审批权在 Host：Host 在发起 <code>tools/call</code> 之前，根据工具白名单、工具名称、参数内容决定是否展示确认窗口；</li>
-<li>用户拒绝 → Host 直接不发起调用；用户同意 → 才发送 <code>tools/call</code>。</li>
-</ol>
-<blockquote>
-<p>很多新手误区：以为 Server 可以通知 Host”请你弹确认框”。协议没有这个指令；审批策略是 Host 的业务安全层。</p>
-</blockquote>
-<h3 id="3-4-设计规范与最佳实践"><a href="#3-4-设计规范与最佳实践" class="headerlink" title="3.4 设计规范与最佳实践"></a>3.4 设计规范与最佳实践</h3><ol>
-<li><strong>工具粒度不要过大</strong>：拆成原子操作（创建工单、关闭工单、添加备注），方便审批、审计、权限控制；</li>
-<li><strong>description 面向 LLM 写</strong>：写清楚什么时候适合调用、参数含义、限制条件；它不是给人类看的文档；</li>
-<li><strong>入参用 JSON Schema 严格约束</strong>：枚举、长度、正则，减少模型传错参数；</li>
-<li><strong>幂等优先</strong>：写类工具尽量设计成幂等，避免网络重试造成重复创建、重复发送；</li>
-<li><strong>审计埋点</strong>：所有 tools&#x2F;call 都应记录调用时间、工具名、入参、返回、用户身份、是否人工确认。</li>
-</ol>
-<h3 id="3-5-Tools-vs-Resources-判定口诀"><a href="#3-5-Tools-vs-Resources-判定口诀" class="headerlink" title="3.5 Tools vs Resources 判定口诀"></a>3.5 Tools vs Resources 判定口诀</h3><ul>
-<li>只拿信息、查询、读取，不改变外部状态 → Resources（优先）</li>
-<li>新增、修改、删除、发送、触发任务 → Tools</li>
-<li>查询有复杂过滤、聚合、计算，参数动态、不方便映射成静态 URI → 放到 Tool</li>
-</ul>
-<p>举例：读取单条工单详情用 <code>resources/read</code>；按关键词、时间、状态批量搜索工单用 <code>search_ticket</code> tool；创建工单用 tool；读取固定配置文件用 resource。</p>
-<h2 id="四、Prompts（提示模板）——-预编排任务入口"><a href="#四、Prompts（提示模板）——-预编排任务入口" class="headerlink" title="四、Prompts（提示模板）—— 预编排任务入口"></a>四、Prompts（提示模板）—— 预编排任务入口</h2><p>Prompts 是最容易被忽略，但在企业落地里价值很高的原语。它不是发给 LLM 的一次性 prompt，而是<strong>可被 Host 拉取的任务模板</strong>，带参数占位。</p>
-<p>它解决的问题：很多固定工作流（代码评审、周报生成、故障复盘、安全扫描）的 system prompt 很长、编排复杂，不适合每次让 LLM 自己从头生成。把模板托管在 MCP Server，所有接入的 Agent 都可以复用。</p>
-<h3 id="4-1-Prompt-对象字段"><a href="#4-1-Prompt-对象字段" class="headerlink" title="4.1 Prompt 对象字段"></a>4.1 Prompt 对象字段</h3><table>
-<thead>
-<tr>
-<th>字段</th>
-<th>类型</th>
-<th>必填</th>
-<th>说明</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>name</code></td>
-<td>string</td>
-<td>✅</td>
-<td>模板唯一名称</td>
-</tr>
-<tr>
-<td><code>description</code></td>
-<td>string</td>
-<td>❌</td>
-<td>模板用途描述</td>
-</tr>
-<tr>
-<td><code>arguments</code></td>
-<td>array</td>
-<td>❌</td>
-<td>参数定义数组（name &#x2F; description &#x2F; required）</td>
-</tr>
-</tbody></table>
-<h3 id="4-2-调用链路"><a href="#4-2-调用链路" class="headerlink" title="4.2 调用链路"></a>4.2 调用链路</h3><p>标准 method：<code>prompts/list</code>、<code>prompts/get</code>。</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;jsonrpc&quot;</span><span class="punctuation">:</span> <span class="string">&quot;2.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;prompt-get-01&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;method&quot;</span><span class="punctuation">:</span> <span class="string">&quot;prompts/get&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;params&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;name&quot;</span><span class="punctuation">:</span> <span class="string">&quot;code_review&quot;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;arguments&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">      <span class="attr">&quot;code&quot;</span><span class="punctuation">:</span> <span class="string">&quot;const x = eval(userInput);&quot;</span><span class="punctuation">,</span></span><br><span class="line">      <span class="attr">&quot;language&quot;</span><span class="punctuation">:</span> <span class="string">&quot;javascript&quot;</span></span><br><span class="line">    <span class="punctuation">&#125;</span></span><br><span class="line">  <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<p>返回结果里的 <code>messages</code> 是一组标准化对话消息（system &#x2F; user &#x2F; assistant），Host 可以直接送入 LLM：</p>
-<figure class="highlight json"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line"><span class="punctuation">&#123;</span></span><br><span class="line">  <span class="attr">&quot;jsonrpc&quot;</span><span class="punctuation">:</span> <span class="string">&quot;2.0&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;id&quot;</span><span class="punctuation">:</span> <span class="string">&quot;prompt-get-01&quot;</span><span class="punctuation">,</span></span><br><span class="line">  <span class="attr">&quot;result&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">    <span class="attr">&quot;description&quot;</span><span class="punctuation">:</span> <span class="string">&quot;代码评审模板&quot;</span><span class="punctuation">,</span></span><br><span class="line">    <span class="attr">&quot;messages&quot;</span><span class="punctuation">:</span> <span class="punctuation">[</span></span><br><span class="line">      <span class="punctuation">&#123;</span></span><br><span class="line">        <span class="attr">&quot;role&quot;</span><span class="punctuation">:</span> <span class="string">&quot;system&quot;</span><span class="punctuation">,</span></span><br><span class="line">        <span class="attr">&quot;content&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">          <span class="attr">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;text&quot;</span><span class="punctuation">,</span></span><br><span class="line">          <span class="attr">&quot;text&quot;</span><span class="punctuation">:</span> <span class="string">&quot;你是安全代码评审专家，重点检查注入、权限、资源泄露。&quot;</span></span><br><span class="line">        <span class="punctuation">&#125;</span></span><br><span class="line">      <span class="punctuation">&#125;</span><span class="punctuation">,</span></span><br><span class="line">      <span class="punctuation">&#123;</span></span><br><span class="line">        <span class="attr">&quot;role&quot;</span><span class="punctuation">:</span> <span class="string">&quot;user&quot;</span><span class="punctuation">,</span></span><br><span class="line">        <span class="attr">&quot;content&quot;</span><span class="punctuation">:</span> <span class="punctuation">&#123;</span></span><br><span class="line">          <span class="attr">&quot;type&quot;</span><span class="punctuation">:</span> <span class="string">&quot;text&quot;</span><span class="punctuation">,</span></span><br><span class="line">          <span class="attr">&quot;text&quot;</span><span class="punctuation">:</span> <span class="string">&quot;评审下面 JS 代码：const x = eval(userInput);&quot;</span></span><br><span class="line">        <span class="punctuation">&#125;</span></span><br><span class="line">      <span class="punctuation">&#125;</span></span><br><span class="line">    <span class="punctuation">]</span></span><br><span class="line">  <span class="punctuation">&#125;</span></span><br><span class="line"><span class="punctuation">&#125;</span></span><br></pre></td></tr></table></figure>
-
-<h3 id="4-3-特点和边界"><a href="#4-3-特点和边界" class="headerlink" title="4.3 特点和边界"></a>4.3 特点和边界</h3><ol>
-<li><strong>模板托管在 Server</strong>：更新评审模板只改 MCP Server，所有接入的 Host 自动拿到新版本；</li>
-<li>返回的是消息序列，不是单纯字符串：支持多轮预设对话；</li>
-<li><strong>Prompt 本身不执行推理</strong>：<code>prompts/get</code> 只是把模板渲染出来；真正调用 LLM 是 Host 的工作；</li>
-<li>可以嵌入资源引用：模板内部可引用 Server 的 Resources，拉取参考文档作为上下文；</li>
-<li>适合标准化团队规范：企业把审批、巡检、复盘模板收敛在内部 MCP Server。</li>
-</ol>
-<h3 id="4-4-什么时候不要用-Prompt-原语"><a href="#4-4-什么时候不要用-Prompt-原语" class="headerlink" title="4.4 什么时候不要用 Prompt 原语"></a>4.4 什么时候不要用 Prompt 原语</h3><ul>
-<li>一次性、临时、用户随口输入的指令；</li>
-<li>动态性极强、每次结构完全不一样的任务；</li>
-<li>模板只是一行简短指令，收益很低。</li>
-</ul>
-<h2 id="五、原语组合实战：一个完整业务流程"><a href="#五、原语组合实战：一个完整业务流程" class="headerlink" title="五、原语组合实战：一个完整业务流程"></a>五、原语组合实战：一个完整业务流程</h2><p>场景：Agent 做工单复盘。</p>
-<ol>
-<li>Host 和工单 MCP Server 完成握手，协商：tools、resources、prompts、subscribe；</li>
-<li>Host 调用 <code>prompts/list</code>，找到 <code>incident_summary</code> 复盘模板；</li>
-<li>Host 调用 <code>prompts/get</code>，传入工单 id，拿到预定义 system prompt；</li>
-<li>Host 调用 <code>tools/call</code>，执行 <code>search_ticket</code>，拿到工单列表；</li>
-<li>Host 通过 <code>resources/read</code>，读取指定工单详情资源；</li>
-<li>如果开启订阅，后续工单更新会收到 <code>resources/updated</code> 通知；</li>
-<li>Host 把模板 + 工单上下文一起送入 LLM，生成复盘报告；</li>
-<li>需要保存复盘结果时，调用 <code>create_note</code> tool 写回工单。</li>
-</ol>
-<p>这就是 MCP 区别于普通 function calling 的核心：读上下文、执行动作、任务模板三者有独立标准，可以自由编排组合。</p>
-<h2 id="六、校验规则与错误模型"><a href="#六、校验规则与错误模型" class="headerlink" title="六、校验规则与错误模型"></a>六、校验规则与错误模型</h2><p>除了标准 JSON-RPC 错误码，三大原语有固定的业务错误场景：</p>
-<ul>
-<li>调用 <code>tools/call</code>，但 Server capabilities 没有 tools → 非法请求；</li>
-<li><code>inputSchema</code> 校验失败（参数缺失、类型不对、枚举值非法）→ 参数错误；</li>
-<li><code>resources/read</code> 访问不在 roots 范围内的 URI → 拒绝；</li>
-<li><code>prompts/get</code> 缺失必填 argument → 返回错误；</li>
-<li>订阅一个不支持 subscribe 的资源 → 返回错误。</li>
-</ul>
-<p>常见 JSON-RPC 标准错误码：</p>
-<table>
-<thead>
-<tr>
-<th>code</th>
-<th>含义</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>-32601</code></td>
-<td>Method not found：调用了不存在的方法</td>
-</tr>
-<tr>
-<td><code>-32602</code></td>
-<td>Invalid params：参数不符合 schema</td>
-</tr>
-<tr>
-<td><code>-32600</code></td>
-<td>Invalid Request：消息格式非法</td>
-</tr>
-</tbody></table>
-<blockquote>
-<p>业务自定义错误码建议从 <code>-32000</code> 开始分配，避免和 JSON-RPC 预留冲突。</p>
-</blockquote>
-<h2 id="七、第二篇小结与高频误区"><a href="#七、第二篇小结与高频误区" class="headerlink" title="七、第二篇小结与高频误区"></a>七、第二篇小结与高频误区</h2><h3 id="核心复盘"><a href="#核心复盘" class="headerlink" title="核心复盘"></a>核心复盘</h3><ol>
-<li>Resources：URI 寻址的只读上下文，支持订阅推送；Host 不解析 URI；</li>
-<li>Tools：带副作用动作，附带 JSON Schema；审批策略由 Host 控制；</li>
-<li>Prompts：可拉取、带参数的任务模板；模板渲染和模型推理分离；</li>
-<li>三者是独立可插拔能力，靠握手协商开启。</li>
-</ol>
-<h3 id="高频误区"><a href="#高频误区" class="headerlink" title="高频误区"></a>高频误区</h3><table>
-<thead>
-<tr>
-<th>误区</th>
-<th>正解</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>所有查询都做成 Tool</td>
-<td>优先用 Resources 承载静态、可寻址的只读数据</td>
-</tr>
-<tr>
-<td>Server 主动弹出确认窗口</td>
-<td>高危操作确认权在 Host</td>
-</tr>
-<tr>
-<td>Prompt 原语会直接调用模型</td>
-<td>它只返回渲染后的消息，Host 负责送模型</td>
-</tr>
-<tr>
-<td>订阅之后自动拿到新内容</td>
-<td>订阅只发变更通知，读内容仍需手动 <code>resources/read</code></td>
-</tr>
-<tr>
-<td>inputSchema 只是文档</td>
-<td>Server 有义务按 schema 校验入参，不能直接透传给业务</td>
-</tr>
-</tbody></table>
-<hr>
-<p>下一篇：《深入浅出 MCP 系列教程（三）：传输层实战》，将详解 stdio 与 Streamable HTTP 两种传输的完整握手流程、鉴权与会话管理。</p>
 
       
     </div>
