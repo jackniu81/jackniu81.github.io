@@ -20,16 +20,16 @@
 
 <script class="next-config" data-name="main" type="application/json">{"hostname":"jackniu81.github.io","root":"/","images":"/images","scheme":"Muse","darkmode":true,"version":"8.29.0","exturl":false,"sidebar":{"position":"left","width_expanded":320,"width_dual_column":240,"display":"post","padding":18,"offset":12},"hljswrap":true,"codeblock":{"theme":{"light":"default","dark":"stackoverflow-dark"},"prism":{"light":"prism","dark":"prism-dark"},"copy_button":{"enable":false,"style":null},"fold":{"enable":false,"height":500},"language":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"mediumzoom":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"stickytabs":false,"motion":{"enable":true,"async":false,"duration":200,"transition":{"menu_item":"fadeInDown","post_block":"fadeIn","post_header":"fadeInDown","post_body":"fadeInDown","coll_header":"fadeInLeft","sidebar":"fadeInUp"}},"i18n":{"placeholder":"Searching...","empty":"We didn't find any results for the search: ${query}","hits_time":"${hits} results found in ${time} ms","hits":"${hits} results found"}}</script><script src="/js/config.js" defer></script>
 
-    <meta name="description" content="LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer前三篇，我们从不同角度拆解了 LangGraph 的多 Agent 架构：  Architecture：Agent 应该如何组织？解决多 Agent 的整体架构设计问题。 Collaboration：多个 Agent 如何协作？解决 Agent 之间的任务委派、信息共享和协作问题。">
+    <meta name="description" content="LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer前三篇，我们从不同角度拆解了 LangGraph 的多 Agent 架构：  Architecture：Agent 应该如何组织？解决多 Agent 的整体架构设计问题。  Collaboration：多个 Agent 如何协作？解决 Agent 之间的任务委派、信息共享和协作问题">
 <meta property="og:type" content="article">
 <meta property="og:title" content="LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer">
 <meta property="og:url" content="https://jackniu81.github.io/2026/12/30/langgraph-runtime-mechanisms/index.html">
 <meta property="og:site_name" content="Jack N @ GitHub">
-<meta property="og:description" content="LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer前三篇，我们从不同角度拆解了 LangGraph 的多 Agent 架构：  Architecture：Agent 应该如何组织？解决多 Agent 的整体架构设计问题。 Collaboration：多个 Agent 如何协作？解决 Agent 之间的任务委派、信息共享和协作问题。">
+<meta property="og:description" content="LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer前三篇，我们从不同角度拆解了 LangGraph 的多 Agent 架构：  Architecture：Agent 应该如何组织？解决多 Agent 的整体架构设计问题。  Collaboration：多个 Agent 如何协作？解决 Agent 之间的任务委派、信息共享和协作问题">
 <meta property="og:locale" content="en_US">
 <meta property="og:image" content="https://jackniu81.github.io/img/2026/langgraph-runtime-mechanisms.png">
 <meta property="article:published_time" content="2026-12-29T16:00:00.000Z">
-<meta property="article:modified_time" content="2026-12-30T06:52:24.801Z">
+<meta property="article:modified_time" content="2026-12-30T07:00:36.647Z">
 <meta property="article:author" content="Jack">
 <meta property="article:tag" content="AI Agent">
 <meta property="article:tag" content="Agent">
@@ -233,9 +233,18 @@
     
     <div class="post-body" itemprop="articleBody"><h1 id="LangGraph-运行时机制详解：State、Reducer、Command、Send-与-Checkpointer"><a href="#LangGraph-运行时机制详解：State、Reducer、Command、Send-与-Checkpointer" class="headerlink" title="LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer"></a>LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer</h1><p>前三篇，我们从不同角度拆解了 LangGraph 的多 Agent 架构：</p>
 <ul>
-<li><strong>Architecture</strong>：Agent 应该如何组织？解决多 Agent 的整体架构设计问题。</li>
-<li><strong>Collaboration</strong>：多个 Agent 如何协作？解决 Agent 之间的任务委派、信息共享和协作问题。</li>
-<li><strong>Control Flow</strong>：任务应该如何流转？解决节点之间的路由、循环、暂停和流程控制问题。</li>
+<li><p><strong>Architecture</strong>：Agent 应该如何组织？解决多 Agent 的整体架构设计问题。</p>
+</li>
+<li><p><strong>Collaboration</strong>：多个 Agent 如何协作？解决 Agent 之间的任务委派、信息共享和协作问题。</p>
+</li>
+<li><p><strong>Control Flow</strong>：任务应该如何流转？解决节点之间的路由、循环、暂停和流程控制问题。</p>
+</li>
+<li><p><strong><a href="https://jackniu81.github.io/2026/12/21/langgraph-multi-agent-architecture-patterns/">01 · 编排架构 Architecture</a></strong>：多个 Agent 应该如何组织？谁负责调度？</p>
+</li>
+<li><p><strong><a href="https://jackniu81.github.io/2026/12/25/langgraph-multi-agent-collaboration/">02 · 协作机制 Collaboration</a></strong>：Agent 之间如何分工、调用、交接和共享信息？</p>
+</li>
+<li><p><strong><a href="https://jackniu81.github.io/2026/12/27/langgraph-agent-control-flow/">03 · LangGraph Agent 流程控制：Routing、Loop、Interrupt 等 8 种常见机制</a></strong>：任务应该如何流转？解决节点之间的路由、循环、暂停和流程控制问题。</p>
+</li>
 </ul>
 <p>这一篇来到最后一个主题：<strong>Runtime（运行时机制）</strong>。</p>
 <p>前面讨论的更多是 Graph 应该怎么设计，而 Runtime 关注的是 Graph 真正执行时，内部的数据和任务是如何运转的。</p>
@@ -888,6 +897,16 @@
 </ul>
 <p><strong>架构决定怎么组织，协作决定怎么配合，流程控制决定怎么流转，运行时机制决定这一切如何真正执行。</strong></p>
 <p>这四个维度构成了理解 LangGraph 多 Agent 系统的一套完整知识框架。</p>
+<blockquote>
+<p><a href="https://jackniu81.github.io/2026/12/21/langgraph-multi-agent-architecture-patterns/">01 · 编排架构 Architecture</a>：多个 Agent 应该如何组织？谁负责调度？</p>
+</blockquote>
+<ul>
+<li><a href="https://jackniu81.github.io/2026/12/25/langgraph-multi-agent-collaboration/">02 · 协作机制 Collaboration</a>：Agent 之间如何分工、调用、交接和共享信息？</li>
+<li><a href="https://jackniu81.github.io/2026/12/27/langgraph-agent-control-flow/">03 · LangGraph Agent 流程控制：Routing、Loop、Interrupt 等 8 种常见机制</a>：任务应该如何流转？解决节点之间的路由、循环、暂停和流程控制问题。<blockquote>
+<p><a href="https://jackniu81.github.io/2026/12/30/langgraph-runtime-mechanisms/">04 .LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer</a>: Runtime 关注的是 Graph 真正执行时，内部的数据和任务是如何运转的。</p>
+</blockquote>
+</li>
+</ul>
 
     </div>
 
