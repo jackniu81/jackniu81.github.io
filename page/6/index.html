@@ -132,16 +132,16 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">115</span>
+          <span class="site-state-item-count">116</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
       <div class="site-state-item site-state-categories">
-        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-count">3</span>
         <span class="site-state-item-name">categories</span>
       </div>
       <div class="site-state-item site-state-tags">
-        <span class="site-state-item-count">59</span>
+        <span class="site-state-item-count">61</span>
         <span class="site-state-item-name">tags</span>
       </div>
   </nav>
@@ -158,6 +158,105 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2024/02/21/Algorithm-Binary-Tree-Iterative-Traversals/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Jack">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Jack N @ GitHub">
+      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Jack N @ GitHub">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2024/02/21/Algorithm-Binary-Tree-Iterative-Traversals/" class="post-title-link" itemprop="url">算法 - 二叉树前中后序遍历（迭代写法）</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2024-02-21 15:47:03" itemprop="dateCreated datePublished" datetime="2024-02-21T15:47:03+08:00">2024-02-21</time>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h1 id="1-题目"><a href="#1-题目" class="headerlink" title="1. 题目"></a>1. 题目</h1><p>给定二叉树的根节点 <code>root</code>，分别返回它的<strong>前序</strong>（根左右）、<strong>中序</strong>（左根右）、<strong>后序</strong>（左右根）遍历，要求使用<strong>迭代</strong>（显式栈）而非递归。</p>
+<p>示例:</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">        1</span><br><span class="line">         \</span><br><span class="line">          2</span><br><span class="line">         /</span><br><span class="line">        3</span><br><span class="line"></span><br><span class="line">前序: [1, 2, 3]</span><br><span class="line">中序: [1, 3, 2]</span><br><span class="line">后序: [3, 2, 1]</span><br></pre></td></tr></table></figure>
+
+<p>节点定义：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">TreeNode</span> &#123;</span><br><span class="line">    <span class="attr">val</span>: <span class="built_in">number</span>;</span><br><span class="line">    <span class="attr">left</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span>;</span><br><span class="line">    <span class="attr">right</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span>;</span><br><span class="line">    <span class="title function_">constructor</span>(<span class="params"><span class="attr">val</span>?: <span class="built_in">number</span>, <span class="attr">left</span>?: <span class="title class_">TreeNode</span> | <span class="literal">null</span>, <span class="attr">right</span>?: <span class="title class_">TreeNode</span> | <span class="literal">null</span></span>) &#123;</span><br><span class="line">        <span class="variable language_">this</span>.<span class="property">val</span> = val ?? <span class="number">0</span>;</span><br><span class="line">        <span class="variable language_">this</span>.<span class="property">left</span> = left ?? <span class="literal">null</span>;</span><br><span class="line">        <span class="variable language_">this</span>.<span class="property">right</span> = right ?? <span class="literal">null</span>;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h1 id="2-解题思路"><a href="#2-解题思路" class="headerlink" title="2. 解题思路"></a>2. 解题思路</h1><p>递归的本质是系统调用栈，迭代就是<strong>自己用一个显式栈模拟</strong>。</p>
+<ul>
+<li><p><strong>前序</strong>：栈弹出即「访问」。为了让左子树先处理，压栈时<strong>先压右、再压左</strong>。</p>
+</li>
+<li><p><strong>中序</strong>：一路 <code>push</code> 左孩子到底（此时栈顶是最左节点），弹出访问，再转向它的右子树。核心是「访问时机 &#x3D; 左边走到头之后」。</p>
+</li>
+<li><p><strong>后序</strong>：最难。技巧——后序 &#x3D; 左、右、根，若按「根、右、左」访问再整体反转，就得到「左、右、根」。于是复用前序框架（<strong>先压左、再压右</strong>），最后 <code>reverse()</code>。</p>
+</li>
+<li><p>时间复杂度：均为 <code>O(n)</code>。</p>
+</li>
+<li><p>空间复杂度：<code>O(h)</code>，h 为树高（栈大小），最坏 <code>O(n)</code>。</p>
+</li>
+</ul>
+<h1 id="3-TypeScript-实现"><a href="#3-TypeScript-实现" class="headerlink" title="3. TypeScript 实现"></a>3. TypeScript 实现</h1><figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 前序：根 -&gt; 左 -&gt; 右</span></span><br><span class="line"><span class="keyword">function</span> <span class="title function_">preorder</span>(<span class="params"><span class="attr">root</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span></span>): <span class="built_in">number</span>[] &#123;</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">res</span>: <span class="built_in">number</span>[] = [];</span><br><span class="line">    <span class="keyword">if</span> (!root) <span class="keyword">return</span> res;</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">stack</span>: <span class="title class_">TreeNode</span>[] = [root];</span><br><span class="line"></span><br><span class="line">    <span class="keyword">while</span> (stack.<span class="property">length</span>) &#123;</span><br><span class="line">        <span class="keyword">const</span> node = stack.<span class="title function_">pop</span>()!;</span><br><span class="line">        res.<span class="title function_">push</span>(node.<span class="property">val</span>);                 <span class="comment">// 访问根</span></span><br><span class="line">        <span class="keyword">if</span> (node.<span class="property">right</span>) stack.<span class="title function_">push</span>(node.<span class="property">right</span>); <span class="comment">// 先压右</span></span><br><span class="line">        <span class="keyword">if</span> (node.<span class="property">left</span>) stack.<span class="title function_">push</span>(node.<span class="property">left</span>);   <span class="comment">// 再压左，保证左先弹出</span></span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">return</span> res;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 中序：左 -&gt; 根 -&gt; 右</span></span><br><span class="line"><span class="keyword">function</span> <span class="title function_">inorder</span>(<span class="params"><span class="attr">root</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span></span>): <span class="built_in">number</span>[] &#123;</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">res</span>: <span class="built_in">number</span>[] = [];</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">stack</span>: <span class="title class_">TreeNode</span>[] = [];</span><br><span class="line">    <span class="keyword">let</span> curr = root;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">while</span> (curr || stack.<span class="property">length</span>) &#123;</span><br><span class="line">        <span class="keyword">while</span> (curr) &#123;         <span class="comment">// 一路向左压栈</span></span><br><span class="line">            stack.<span class="title function_">push</span>(curr);</span><br><span class="line">            curr = curr.<span class="property">left</span>;</span><br><span class="line">        &#125;</span><br><span class="line">        curr = stack.<span class="title function_">pop</span>()!;   <span class="comment">// 弹出最左节点</span></span><br><span class="line">        res.<span class="title function_">push</span>(curr.<span class="property">val</span>);    <span class="comment">// 访问根</span></span><br><span class="line">        curr = curr.<span class="property">right</span>;     <span class="comment">// 转向右子树</span></span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">return</span> res;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// 后序：左 -&gt; 右 -&gt; 根（用「根右左 + 反转」）</span></span><br><span class="line"><span class="keyword">function</span> <span class="title function_">postorder</span>(<span class="params"><span class="attr">root</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span></span>): <span class="built_in">number</span>[] &#123;</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">res</span>: <span class="built_in">number</span>[] = [];</span><br><span class="line">    <span class="keyword">if</span> (!root) <span class="keyword">return</span> res;</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">stack</span>: <span class="title class_">TreeNode</span>[] = [root];</span><br><span class="line"></span><br><span class="line">    <span class="keyword">while</span> (stack.<span class="property">length</span>) &#123;</span><br><span class="line">        <span class="keyword">const</span> node = stack.<span class="title function_">pop</span>()!;</span><br><span class="line">        res.<span class="title function_">push</span>(node.<span class="property">val</span>);                <span class="comment">// 根</span></span><br><span class="line">        <span class="keyword">if</span> (node.<span class="property">left</span>) stack.<span class="title function_">push</span>(node.<span class="property">left</span>);  <span class="comment">// 先压左</span></span><br><span class="line">        <span class="keyword">if</span> (node.<span class="property">right</span>) stack.<span class="title function_">push</span>(node.<span class="property">right</span>); <span class="comment">// 再压右，得到「根右左」</span></span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">return</span> res.<span class="title function_">reverse</span>();                  <span class="comment">// 反转为「左右根」</span></span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">log</span>(<span class="title function_">preorder</span>(<span class="keyword">new</span> <span class="title class_">TreeNode</span>(<span class="number">1</span>, <span class="literal">null</span>, <span class="keyword">new</span> <span class="title class_">TreeNode</span>(<span class="number">2</span>, <span class="keyword">new</span> <span class="title class_">TreeNode</span>(<span class="number">3</span>)))));</span><br><span class="line"><span class="comment">// [1,2,3]</span></span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">log</span>(<span class="title function_">postorder</span>(<span class="keyword">new</span> <span class="title class_">TreeNode</span>(<span class="number">1</span>, <span class="literal">null</span>, <span class="keyword">new</span> <span class="title class_">TreeNode</span>(<span class="number">2</span>, <span class="keyword">new</span> <span class="title class_">TreeNode</span>(<span class="number">3</span>)))));</span><br><span class="line"><span class="comment">// [3,2,1]</span></span><br></pre></td></tr></table></figure>
+
+<h1 id="4-面试延伸"><a href="#4-面试延伸" class="headerlink" title="4. 面试延伸"></a>4. 面试延伸</h1><ul>
+<li><strong>统一模板</strong>：可给栈里放 <code>{node, visited}</code> 标记，用「访问」和「展开孩子」两态统一三种序，写法一致但空间略大。</li>
+<li><strong>Morris 遍历</strong>：利用叶子节点的空闲右指针（线索化）做到 <code>O(1)</code> 额外空间，是迭代之上的高区分度加分项。</li>
+<li><strong>层序遍历（BFS）</strong> 用队列，与本题用栈（DFS）形成对照，别混。</li>
+<li>追问常考：为什么后序用「根右左再反转」而不是直接模拟？——直接模拟需要记录「右子树是否已访问」，逻辑更绕，反转法最简洁。</li>
+</ul>
+<blockquote>
+<p>难度：中等 | LeetCode 144&#x2F;94&#x2F;145 题 | 栈模拟递归</p>
+</blockquote>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -1076,102 +1175,6 @@
 </ul>
 <blockquote>
 <p>难度：中等 | LeetCode 102 题 | BFS 模板题</p>
-</blockquote>
-
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2022/08/19/Algorithm-Maximum-Depth-of-Binary-Tree/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Jack">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Jack N @ GitHub">
-      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Jack N @ GitHub">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2022/08/19/Algorithm-Maximum-Depth-of-Binary-Tree/" class="post-title-link" itemprop="url">算法 - 二叉树的最大深度</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2022-08-19 08:47:30" itemprop="dateCreated datePublished" datetime="2022-08-19T08:47:30+08:00">2022-08-19</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h1 id="1-题目"><a href="#1-题目" class="headerlink" title="1. 题目"></a>1. 题目</h1><p>给定一个二叉树 <code>root</code>，返回其最大深度。</p>
-<p>二叉树的<strong>深度</strong>是指从根节点到最远叶子节点的最长路径上的<strong>节点数</strong>。</p>
-<p>示例:</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">        3</span><br><span class="line">       / \</span><br><span class="line">      9   20</span><br><span class="line">         /  \</span><br><span class="line">        15   7</span><br><span class="line"></span><br><span class="line">输入: root = [3, 9, 20, null, null, 15, 7]</span><br><span class="line">输出: 3   （最长路径 3 -&gt; 20 -&gt; 15 或 3 -&gt; 20 -&gt; 7，共 3 个节点）</span><br><span class="line"></span><br><span class="line">输入: root = []</span><br><span class="line">输出: 0</span><br></pre></td></tr></table></figure>
-
-<p>节点定义：</p>
-<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">TreeNode</span> &#123;</span><br><span class="line">    <span class="attr">val</span>: <span class="built_in">number</span>;</span><br><span class="line">    <span class="attr">left</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span>;</span><br><span class="line">    <span class="attr">right</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span>;</span><br><span class="line">    <span class="title function_">constructor</span>(<span class="params"><span class="attr">val</span>?: <span class="built_in">number</span>, <span class="attr">left</span>?: <span class="title class_">TreeNode</span> | <span class="literal">null</span>, <span class="attr">right</span>?: <span class="title class_">TreeNode</span> | <span class="literal">null</span></span>) &#123;</span><br><span class="line">        <span class="variable language_">this</span>.<span class="property">val</span> = val === <span class="literal">undefined</span> ? <span class="number">0</span> : val;</span><br><span class="line">        <span class="variable language_">this</span>.<span class="property">left</span> = left ?? <span class="literal">null</span>;</span><br><span class="line">        <span class="variable language_">this</span>.<span class="property">right</span> = right ?? <span class="literal">null</span>;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<h1 id="2-解题思路"><a href="#2-解题思路" class="headerlink" title="2. 解题思路"></a>2. 解题思路</h1><h2 id="2-1-DFS-递归（最直观）"><a href="#2-1-DFS-递归（最直观）" class="headerlink" title="2.1 DFS 递归（最直观）"></a>2.1 DFS 递归（最直观）</h2><p>最大深度满足递归定义：</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">depth(node) = 1 + max(depth(node.left), depth(node.right))</span><br><span class="line">depth(null) = 0</span><br></pre></td></tr></table></figure>
-
-<p>即：当前节点深度 &#x3D; 左右子树更深的那个 + 1（加自己这一层）。这是典型的「把子问题答案直接组合」的递归。</p>
-<ul>
-<li>时间复杂度：<code>O(n)</code>，每个节点访问一次。</li>
-<li>空间复杂度：<code>O(h)</code>，递归栈，最坏 <code>O(n)</code>（退化成链表）。</li>
-</ul>
-<h2 id="2-2-BFS-层序"><a href="#2-2-BFS-层序" class="headerlink" title="2.2 BFS 层序"></a>2.2 BFS 层序</h2><p>按层遍历，遍历到第几层，深度就是几。用队列 + <code>for</code> 循环固定「一层」的节点数，每处理完一层 <code>depth++</code>。适合顺带求最小深度、按层输出等变体。</p>
-<h1 id="3-TypeScript-实现"><a href="#3-TypeScript-实现" class="headerlink" title="3. TypeScript 实现"></a>3. TypeScript 实现</h1><figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// DFS 递归</span></span><br><span class="line"><span class="keyword">function</span> <span class="title function_">maxDepth</span>(<span class="params"><span class="attr">root</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span></span>): <span class="built_in">number</span> &#123;</span><br><span class="line">    <span class="keyword">if</span> (root === <span class="literal">null</span>) <span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">    <span class="keyword">return</span> <span class="number">1</span> + <span class="title class_">Math</span>.<span class="title function_">max</span>(<span class="title function_">maxDepth</span>(root.<span class="property">left</span>), <span class="title function_">maxDepth</span>(root.<span class="property">right</span>));</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="comment">// BFS 层序</span></span><br><span class="line"><span class="keyword">function</span> <span class="title function_">maxDepthBFS</span>(<span class="params"><span class="attr">root</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span></span>): <span class="built_in">number</span> &#123;</span><br><span class="line">    <span class="keyword">if</span> (root === <span class="literal">null</span>) <span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">const</span> <span class="attr">queue</span>: <span class="title class_">TreeNode</span>[] = [root];</span><br><span class="line">    <span class="keyword">let</span> depth = <span class="number">0</span>;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">while</span> (queue.<span class="property">length</span> &gt; <span class="number">0</span>) &#123;</span><br><span class="line">        <span class="keyword">const</span> levelSize = queue.<span class="property">length</span>; <span class="comment">// 锁定当前层节点数</span></span><br><span class="line">        <span class="keyword">for</span> (<span class="keyword">let</span> i = <span class="number">0</span>; i &lt; levelSize; i++) &#123;</span><br><span class="line">            <span class="keyword">const</span> node = queue.<span class="title function_">shift</span>()!;</span><br><span class="line">            <span class="keyword">if</span> (node.<span class="property">left</span>) queue.<span class="title function_">push</span>(node.<span class="property">left</span>);</span><br><span class="line">            <span class="keyword">if</span> (node.<span class="property">right</span>) queue.<span class="title function_">push</span>(node.<span class="property">right</span>);</span><br><span class="line">        &#125;</span><br><span class="line">        depth++; <span class="comment">// 完成一层</span></span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> depth;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<h1 id="4-面试延伸"><a href="#4-面试延伸" class="headerlink" title="4. 面试延伸"></a>4. 面试延伸</h1><ul>
-<li><strong>最小深度（111 题）</strong> 的坑：只有一个孩子时，不能简单 <code>min(左, 右)</code>，要排除值为 0 的那侧空子树。</li>
-<li><strong>平衡二叉树判断（110 题）</strong>：DFS 求深度时顺带检查任意节点左右子树高度差 ≤ 1，用「自底向上 + 提前终止（返回 -1 作标记）」优化到 O(n)。</li>
-<li><strong>树的直径（543 题）</strong>：求任意两点最长路径，需要在全局记录 <code>左高 + 右高</code> 的最大值，是最大深度的高频变体。</li>
-<li>递归三要素：明确返回值含义、写好 base case（<code>null -&gt; 0</code>）、信任递归不需要手动展开。</li>
-</ul>
-<blockquote>
-<p>难度：简单 | LeetCode 104 题 | 二叉树递归入门</p>
 </blockquote>
 
       

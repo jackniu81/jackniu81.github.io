@@ -132,16 +132,16 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">115</span>
+          <span class="site-state-item-count">116</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
       <div class="site-state-item site-state-categories">
-        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-count">3</span>
         <span class="site-state-item-name">categories</span>
       </div>
       <div class="site-state-item site-state-tags">
-        <span class="site-state-item-count">59</span>
+        <span class="site-state-item-count">61</span>
         <span class="site-state-item-name">tags</span>
       </div>
   </nav>
@@ -158,6 +158,744 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2026/12/30/langgraph-runtime-mechanisms/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Jack">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Jack N @ GitHub">
+      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Jack N @ GitHub">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/12/30/langgraph-runtime-mechanisms/" class="post-title-link" itemprop="url">LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-12-30 00:00:00" itemprop="dateCreated datePublished" datetime="2026-12-30T00:00:00+08:00">2026-12-30</time>
+    </span>
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-folder"></i>
+      </span>
+      <span class="post-meta-item-text">In</span>
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/AI/" itemprop="url" rel="index"><span itemprop="name">AI</span></a>
+        </span>
+          , 
+        <span itemprop="about" itemscope itemtype="http://schema.org/Thing">
+          <a href="/categories/AI/LangGraph/" itemprop="url" rel="index"><span itemprop="name">LangGraph</span></a>
+        </span>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h1 id="LangGraph-运行时机制详解：State、Reducer、Command、Send-与-Checkpointer"><a href="#LangGraph-运行时机制详解：State、Reducer、Command、Send-与-Checkpointer" class="headerlink" title="LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer"></a>LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer</h1><p>前三篇，我们从不同角度拆解了 LangGraph 的多 Agent 架构：</p>
+<ul>
+<li><strong>Architecture</strong>：Agent 应该如何组织？解决多 Agent 的整体架构设计问题。</li>
+<li><strong>Collaboration</strong>：多个 Agent 如何协作？解决 Agent 之间的任务委派、信息共享和协作问题。</li>
+<li><strong>Control Flow</strong>：任务应该如何流转？解决节点之间的路由、循环、暂停和流程控制问题。</li>
+</ul>
+<p>这一篇来到最后一个主题：<strong>Runtime（运行时机制）</strong>。</p>
+<p>前面讨论的更多是 Graph 应该怎么设计，而 Runtime 关注的是 Graph 真正执行时，内部的数据和任务是如何运转的。</p>
+<p>例如：</p>
+<ul>
+<li>不同节点之间如何共享数据？</li>
+<li>多个节点同时更新状态时，如何合并结果？</li>
+<li>节点如何在更新状态的同时决定下一步执行什么？</li>
+<li>如何动态创建任务，实现并行执行？</li>
+<li>Agent 执行到一半退出了，如何恢复之前的状态？</li>
+<li>Tool Calling 在整个运行过程中又扮演什么角色？</li>
+</ul>
+<p>这些问题对应 LangGraph 的几个核心机制：State、Reducer、Command、Send、Checkpointer，以及 Tool Calling。</p>
+<p>它们共同构成了 LangGraph 的运行时基础。<br><img src="/img/2026/langgraph-runtime-mechanisms.png" alt="LangGraph 运行时机制详解：State、Reducer、Command、Send 与 Checkpointer"></p>
+<hr>
+<h2 id="01-·-Runtime-Architecture：先理解运行时的整体结构"><a href="#01-·-Runtime-Architecture：先理解运行时的整体结构" class="headerlink" title="01 · Runtime Architecture：先理解运行时的整体结构"></a>01 · Runtime Architecture：先理解运行时的整体结构</h2><p>在 LangGraph 中，一个 Graph 可以理解为由三部分组成：</p>
+<ol>
+<li><strong>State</strong>：保存整个 Graph 执行过程中需要共享的数据。</li>
+<li><strong>Nodes</strong>：读取 State，执行具体任务，并返回状态更新。</li>
+<li><strong>Edges</strong>：决定节点之间的执行关系。</li>
+</ol>
+<p>但这只是开发者看到的逻辑结构。</p>
+<p>从运行时角度看，LangGraph 采用类似 Google Pregel 的消息传递执行模型，将执行过程划分为多个 Super-step（超级步骤）。</p>
+<h3 id="1-1-什么是-Super-step？"><a href="#1-1-什么是-Super-step？" class="headerlink" title="1.1 什么是 Super-step？"></a>1.1 什么是 Super-step？</h3><p>Super-step 可以理解为 Graph 执行过程中的一个批次。</p>
+<p>在同一个 Super-step 中：</p>
+<ul>
+<li>可以有多个节点并行执行。</li>
+<li>并行节点读取当前可用的状态。</li>
+<li>节点执行完成后，将各自的更新提交给 State。</li>
+<li>LangGraph 根据 Reducer 规则合并更新。</li>
+<li>随后进入下一个 Super-step。</li>
+</ul>
+<p>例如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line">        START</span><br><span class="line">          |</span><br><span class="line">       Research</span><br><span class="line">          |</span><br><span class="line">    +-----+-----+</span><br><span class="line">    |           |</span><br><span class="line">Search Web   Search DB</span><br><span class="line">    |           |</span><br><span class="line">    +-----+-----+</span><br><span class="line">          |</span><br><span class="line">     Summarize</span><br><span class="line">          |</span><br><span class="line">         END</span><br></pre></td></tr></table></figure>
+
+<p>对应的执行过程：</p>
+<table>
+<thead>
+<tr>
+<th>Super-step</th>
+<th>执行节点</th>
+<th>执行方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Step 1</td>
+<td>Research</td>
+<td>单节点</td>
+</tr>
+<tr>
+<td>Step 2</td>
+<td>Search Web、Search DB</td>
+<td>并行</td>
+</tr>
+<tr>
+<td>Step 3</td>
+<td>Summarize</td>
+<td>单节点</td>
+</tr>
+</tbody></table>
+<p>需要注意：并行节点不是一个执行完再执行另一个，而是处于同一个 Super-step 中。</p>
+<p>同一个 Super-step 内，节点不会直接看到其他节点尚未提交的更新。更新会在该步骤结束时统一处理。</p>
+<p>这也解释了为什么多个节点同时更新 State 时，需要 Reducer 来决定如何合并数据。</p>
+<h3 id="1-2-Pregel-的三个执行阶段"><a href="#1-2-Pregel-的三个执行阶段" class="headerlink" title="1.2 Pregel 的三个执行阶段"></a>1.2 Pregel 的三个执行阶段</h3><p>LangGraph 的运行时可以进一步理解为三个阶段：</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>主要工作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Plan</td>
+<td>确定当前需要执行哪些节点</td>
+</tr>
+<tr>
+<td>Execute</td>
+<td>执行这些节点，可以并行运行</td>
+</tr>
+<tr>
+<td>Update</td>
+<td>收集节点更新，并应用到 State</td>
+</tr>
+</tbody></table>
+<p>执行过程不断重复，直到没有待执行节点，或者达到递归执行限制。</p>
+<p><strong>一句话理解：Node 负责执行任务，Edge 负责连接流程，Super-step 负责组织执行批次，Pregel 负责驱动整个运行过程。</strong></p>
+<hr>
+<h2 id="02-·-State：Graph-的共享状态"><a href="#02-·-State：Graph-的共享状态" class="headerlink" title="02 · State：Graph 的共享状态"></a>02 · State：Graph 的共享状态</h2><p>State 是 LangGraph 最基础的运行时机制。</p>
+<p>可以把它理解为 Graph 内部的共享数据结构。</p>
+<p>不同节点通过 State 读取前序节点产生的数据，并返回自己需要更新的字段。</p>
+<h3 id="2-1-定义-State"><a href="#2-1-定义-State" class="headerlink" title="2.1 定义 State"></a>2.1 定义 State</h3><p>在 TypeScript 中，可以使用 <code>StateSchema</code> 定义状态结构。</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123; <span class="title class_">StateGraph</span>, <span class="title class_">StateSchema</span>, <span class="variable constant_">START</span>, <span class="variable constant_">END</span> &#125; <span class="keyword">from</span> <span class="string">&quot;@langchain/langgraph&quot;</span>;</span><br><span class="line"><span class="keyword">import</span> * <span class="keyword">as</span> z <span class="keyword">from</span> <span class="string">&quot;zod&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title class_">AgentState</span> = <span class="keyword">new</span> <span class="title class_">StateSchema</span>(&#123;</span><br><span class="line">  <span class="attr">input</span>: z.<span class="title function_">string</span>(),</span><br><span class="line">  <span class="attr">research</span>: z.<span class="title function_">string</span>().<span class="title function_">default</span>(<span class="string">&quot;&quot;</span>),</span><br><span class="line">  <span class="attr">summary</span>: z.<span class="title function_">string</span>().<span class="title function_">default</span>(<span class="string">&quot;&quot;</span>),</span><br><span class="line">&#125;);</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> graph = <span class="keyword">new</span> <span class="title class_">StateGraph</span>(<span class="title class_">AgentState</span>)</span><br><span class="line">  .<span class="title function_">addNode</span>(<span class="string">&quot;research&quot;</span>, <span class="function">(<span class="params">state</span>) =&gt;</span> &#123;</span><br><span class="line">    <span class="keyword">return</span> &#123;</span><br><span class="line">      <span class="attr">research</span>: <span class="string">`Research: <span class="subst">$&#123;state.input&#125;</span>`</span>,</span><br><span class="line">    &#125;;</span><br><span class="line">  &#125;)</span><br><span class="line">  .<span class="title function_">addNode</span>(<span class="string">&quot;summarize&quot;</span>, <span class="function">(<span class="params">state</span>) =&gt;</span> &#123;</span><br><span class="line">    <span class="keyword">return</span> &#123;</span><br><span class="line">      <span class="attr">summary</span>: <span class="string">`Summary: <span class="subst">$&#123;state.research&#125;</span>`</span>,</span><br><span class="line">    &#125;;</span><br><span class="line">  &#125;)</span><br><span class="line">  .<span class="title function_">addEdge</span>(<span class="variable constant_">START</span>, <span class="string">&quot;research&quot;</span>)</span><br><span class="line">  .<span class="title function_">addEdge</span>(<span class="string">&quot;research&quot;</span>, <span class="string">&quot;summarize&quot;</span>)</span><br><span class="line">  .<span class="title function_">addEdge</span>(<span class="string">&quot;summarize&quot;</span>, <span class="variable constant_">END</span>)</span><br><span class="line">  .<span class="title function_">compile</span>();</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> result = <span class="keyword">await</span> graph.<span class="title function_">invoke</span>(&#123;</span><br><span class="line">  <span class="attr">input</span>: <span class="string">&quot;LangGraph Runtime&quot;</span>,</span><br><span class="line">&#125;);</span><br><span class="line"></span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">log</span>(result);</span><br></pre></td></tr></table></figure>
+
+<p>这里定义了三个 State 字段：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>类型</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>input</td>
+<td>string</td>
+<td>用户输入</td>
+</tr>
+<tr>
+<td>research</td>
+<td>string</td>
+<td>研究结果</td>
+</tr>
+<tr>
+<td>summary</td>
+<td>string</td>
+<td>最终摘要</td>
+</tr>
+</tbody></table>
+<p>节点不需要返回整个 State，只需要返回需要更新的部分。</p>
+<p>例如：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">return</span> &#123;</span><br><span class="line">  <span class="attr">research</span>: <span class="string">&quot;Research completed&quot;</span>,</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>LangGraph 会将更新应用到对应的 State 字段。</p>
+<h3 id="2-2-State-的更新规则"><a href="#2-2-State-的更新规则" class="headerlink" title="2.2 State 的更新规则"></a>2.2 State 的更新规则</h3><p>State 中每个字段都有自己的更新规则。</p>
+<p>默认情况下，如果没有定义 Reducer，新的值会覆盖旧值。</p>
+<p>例如：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">const</span> <span class="title class_">State</span> = <span class="keyword">new</span> <span class="title class_">StateSchema</span>(&#123;</span><br><span class="line">  <span class="attr">status</span>: z.<span class="title function_">string</span>(),</span><br><span class="line">&#125;);</span><br></pre></td></tr></table></figure>
+
+<p>假设初始状态为：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">status</span>: <span class="string">&quot;pending&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>节点返回：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">status</span>: <span class="string">&quot;completed&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>最终状态：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">&#123;</span><br><span class="line">  <span class="attr">status</span>: <span class="string">&quot;completed&quot;</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这种行为适合普通字段，但不适合多个节点共同向一个数组追加结果的场景。</p>
+<p>这就引出了 Reducer。</p>
+<hr>
+<h2 id="03-·-Reducer：多个节点如何合并状态"><a href="#03-·-Reducer：多个节点如何合并状态" class="headerlink" title="03 · Reducer：多个节点如何合并状态"></a>03 · Reducer：多个节点如何合并状态</h2><p>Reducer 用来定义 State 字段的更新和合并规则。</p>
+<p>简单理解：</p>
+<p><strong>State 决定存什么，Reducer 决定新数据如何合并进来。</strong></p>
+<h3 id="3-1-默认覆盖行为"><a href="#3-1-默认覆盖行为" class="headerlink" title="3.1 默认覆盖行为"></a>3.1 默认覆盖行为</h3><p>没有定义 Reducer 时，字段默认采用 LastValue 语义。</p>
+<p>例如：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">const</span> <span class="title class_">State</span> = <span class="keyword">new</span> <span class="title class_">StateSchema</span>(&#123;</span><br><span class="line">  <span class="attr">result</span>: z.<span class="title function_">string</span>(),</span><br><span class="line">&#125;);</span><br></pre></td></tr></table></figure>
+
+<p>两个节点分别返回：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// Node A</span></span><br><span class="line"><span class="keyword">return</span> &#123;</span><br><span class="line">  <span class="attr">result</span>: <span class="string">&quot;Result A&quot;</span>,</span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="comment">// Node B</span></span><br><span class="line"><span class="keyword">return</span> &#123;</span><br><span class="line">  <span class="attr">result</span>: <span class="string">&quot;Result B&quot;</span>,</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>如果两个节点在同一个 Super-step 中并行更新同一个没有 Reducer 的字段，可能触发更新冲突，而不是简单保证最后完成的节点覆盖前一个。</p>
+<p>因此，不应该依赖并行节点的执行完成顺序决定最终结果。</p>
+<h3 id="3-2-使用-Reducer-合并数据"><a href="#3-2-使用-Reducer-合并数据" class="headerlink" title="3.2 使用 Reducer 合并数据"></a>3.2 使用 Reducer 合并数据</h3><p>假设我们有两个并行节点：</p>
+<ul>
+<li>Search Web：搜索网页。</li>
+<li>Search DB：搜索数据库。</li>
+</ul>
+<p>两个节点都需要将搜索结果写入同一个数组。</p>
+<p>可以使用 <code>ReducedValue</code> 定义自定义 Reducer：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123;</span><br><span class="line">  <span class="title class_">StateSchema</span>,</span><br><span class="line">  <span class="title class_">ReducedValue</span>,</span><br><span class="line">&#125; <span class="keyword">from</span> <span class="string">&quot;@langchain/langgraph&quot;</span>;</span><br><span class="line"><span class="keyword">import</span> * <span class="keyword">as</span> z <span class="keyword">from</span> <span class="string">&quot;zod&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title class_">State</span> = <span class="keyword">new</span> <span class="title class_">StateSchema</span>(&#123;</span><br><span class="line">  <span class="attr">results</span>: <span class="keyword">new</span> <span class="title class_">ReducedValue</span>(</span><br><span class="line">    z.<span class="title function_">array</span>(z.<span class="title function_">string</span>()).<span class="title function_">default</span>(<span class="function">() =&gt;</span> []),</span><br><span class="line">    &#123;</span><br><span class="line">      <span class="attr">inputSchema</span>: z.<span class="title function_">array</span>(z.<span class="title function_">string</span>()),</span><br><span class="line">      <span class="attr">reducer</span>: <span class="function">(<span class="params">current, update</span>) =&gt;</span> [</span><br><span class="line">        ...current,</span><br><span class="line">        ...update,</span><br><span class="line">      ],</span><br><span class="line">    &#125;</span><br><span class="line">  ),</span><br><span class="line">&#125;);</span><br></pre></td></tr></table></figure>
+
+<p>这里的 Reducer：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">(current, update) =&gt; [</span><br><span class="line">  ...current,</span><br><span class="line">  ...update,</span><br><span class="line">]</span><br></pre></td></tr></table></figure>
+
+<p>表示将新数据追加到原有数组。</p>
+<p>假设：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">current = [<span class="string">&quot;Result A&quot;</span>];</span><br><span class="line">update = [<span class="string">&quot;Result B&quot;</span>];</span><br></pre></td></tr></table></figure>
+
+<p>合并之后：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">[<span class="string">&quot;Result A&quot;</span>, <span class="string">&quot;Result B&quot;</span>]</span><br></pre></td></tr></table></figure>
+
+<h3 id="3-3-Reducer-的常见使用场景"><a href="#3-3-Reducer-的常见使用场景" class="headerlink" title="3.3 Reducer 的常见使用场景"></a>3.3 Reducer 的常见使用场景</h3><table>
+<thead>
+<tr>
+<th>Reducer 类型</th>
+<th>更新行为</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>默认覆盖</td>
+<td>新值替换旧值</td>
+<td>当前状态、任务阶段</td>
+</tr>
+<tr>
+<td>数组追加</td>
+<td>合并数组</td>
+<td>多 Agent 搜索结果</td>
+</tr>
+<tr>
+<td>数值累加</td>
+<td>新旧数值相加</td>
+<td>统计计数</td>
+</tr>
+<tr>
+<td>对象合并</td>
+<td>合并对象字段</td>
+<td>多节点共享配置</td>
+</tr>
+<tr>
+<td>消息合并</td>
+<td>按消息 ID 更新或追加</td>
+<td>对话历史</td>
+</tr>
+</tbody></table>
+<p>特别注意：</p>
+<p>Reducer 应该尽量设计为确定性、无副作用的函数。</p>
+<p>对于并行更新，不要依赖节点完成顺序。如果业务需要保留顺序，可以给每个结果添加任务 ID 或序号，再进行排序。</p>
+<h3 id="3-4-MessagesValue：专门处理消息状态"><a href="#3-4-MessagesValue：专门处理消息状态" class="headerlink" title="3.4 MessagesValue：专门处理消息状态"></a>3.4 MessagesValue：专门处理消息状态</h3><p>在 Agent 应用中，消息历史是非常常见的 State 字段。</p>
+<p>LangGraph.js 提供了 <code>MessagesValue</code>，用于处理消息列表。</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123;</span><br><span class="line">  <span class="title class_">StateSchema</span>,</span><br><span class="line">  <span class="title class_">MessagesValue</span>,</span><br><span class="line">&#125; <span class="keyword">from</span> <span class="string">&quot;@langchain/langgraph&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title class_">AgentState</span> = <span class="keyword">new</span> <span class="title class_">StateSchema</span>(&#123;</span><br><span class="line">  <span class="attr">messages</span>: <span class="title class_">MessagesValue</span>,</span><br><span class="line">&#125;);</span><br></pre></td></tr></table></figure>
+
+<p>与普通数组追加不同，消息 Reducer 还能够根据消息 ID 更新已有消息，并支持消息删除等操作。</p>
+<p>因此：</p>
+<ul>
+<li>普通数组：适合保存搜索结果、执行日志。</li>
+<li>MessagesValue：适合保存 HumanMessage、AIMessage、ToolMessage 等对话消息。</li>
+</ul>
+<p><strong>选型建议：普通数据使用 ReducedValue，需要维护对话消息时优先考虑 MessagesValue。</strong></p>
+<hr>
+<h2 id="04-·-Command：状态更新与流程控制合并"><a href="#04-·-Command：状态更新与流程控制合并" class="headerlink" title="04 · Command：状态更新与流程控制合并"></a>04 · Command：状态更新与流程控制合并</h2><p>前面第三篇介绍过 Routing、Conditional Edges、Handoff 等流程控制机制。</p>
+<p>这些机制主要通过 Edge 或条件路由决定下一步执行哪个节点。</p>
+<p>而 Command 提供了另一种方式：</p>
+<p><strong>在节点返回结果时，同时更新 State 和指定下一步执行目标。</strong></p>
+<h3 id="4-1-普通-Node-与-Command-的区别"><a href="#4-1-普通-Node-与-Command-的区别" class="headerlink" title="4.1 普通 Node 与 Command 的区别"></a>4.1 普通 Node 与 Command 的区别</h3><p>普通 Node：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">const</span> <span class="title function_">node</span> = (<span class="params"><span class="attr">state</span>: <span class="keyword">typeof</span> <span class="title class_">State</span>.<span class="title class_">State</span></span>) =&gt; &#123;</span><br><span class="line">  <span class="keyword">return</span> &#123;</span><br><span class="line">    <span class="attr">status</span>: <span class="string">&quot;completed&quot;</span>,</span><br><span class="line">  &#125;;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>它负责返回状态更新，后续执行由 Graph 中定义的 Edge 决定。</p>
+<p>Command：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123; <span class="title class_">Command</span> &#125; <span class="keyword">from</span> <span class="string">&quot;@langchain/langgraph&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title function_">node</span> = (<span class="params"><span class="attr">state</span>: <span class="keyword">typeof</span> <span class="title class_">State</span>.<span class="title class_">State</span></span>) =&gt; &#123;</span><br><span class="line">  <span class="keyword">return</span> <span class="keyword">new</span> <span class="title class_">Command</span>(&#123;</span><br><span class="line">    <span class="attr">update</span>: &#123;</span><br><span class="line">      <span class="attr">status</span>: <span class="string">&quot;completed&quot;</span>,</span><br><span class="line">    &#125;,</span><br><span class="line">    <span class="attr">goto</span>: <span class="string">&quot;nextNode&quot;</span>,</span><br><span class="line">  &#125;);</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>它同时完成两件事情：</p>
+<ol>
+<li><code>update</code>：更新 State。</li>
+<li><code>goto</code>：指定下一个执行节点。</li>
+</ol>
+<h3 id="4-2-Command-的典型使用场景"><a href="#4-2-Command-的典型使用场景" class="headerlink" title="4.2 Command 的典型使用场景"></a>4.2 Command 的典型使用场景</h3><p>假设我们有一个 Supervisor Agent，需要根据任务内容决定交给哪个 Worker。</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123; <span class="title class_">Command</span> &#125; <span class="keyword">from</span> <span class="string">&quot;@langchain/langgraph&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title function_">supervisor</span> = (<span class="params"><span class="attr">state</span>: <span class="keyword">typeof</span> <span class="title class_">State</span>.<span class="title class_">State</span></span>) =&gt; &#123;</span><br><span class="line">  <span class="keyword">const</span> target = state.<span class="property">task</span>.<span class="title function_">includes</span>(<span class="string">&quot;research&quot;</span>)</span><br><span class="line">    ? <span class="string">&quot;researcher&quot;</span></span><br><span class="line">    : <span class="string">&quot;writer&quot;</span>;</span><br><span class="line"></span><br><span class="line">  <span class="keyword">return</span> <span class="keyword">new</span> <span class="title class_">Command</span>(&#123;</span><br><span class="line">    <span class="attr">update</span>: &#123;</span><br><span class="line">      <span class="attr">assignedTo</span>: target,</span><br><span class="line">    &#125;,</span><br><span class="line">    <span class="attr">goto</span>: target,</span><br><span class="line">  &#125;);</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>这样就不需要额外定义一个条件路由函数来完成这次状态更新和路由。</p>
+<h3 id="4-3-Command-与-Conditional-Edges-如何选择？"><a href="#4-3-Command-与-Conditional-Edges-如何选择？" class="headerlink" title="4.3 Command 与 Conditional Edges 如何选择？"></a>4.3 Command 与 Conditional Edges 如何选择？</h3><table>
+<thead>
+<tr>
+<th>对比</th>
+<th>Conditional Edges</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>路由位置</td>
+<td>Edge 层</td>
+<td>Node 返回值</td>
+</tr>
+<tr>
+<td>状态更新</td>
+<td>通常由 Node 完成</td>
+<td>可以同时完成</td>
+</tr>
+<tr>
+<td>动态路由</td>
+<td>支持</td>
+<td>支持</td>
+</tr>
+<tr>
+<td>代码组织</td>
+<td>路由逻辑独立</td>
+<td>更新与路由集中</td>
+</tr>
+<tr>
+<td>典型场景</td>
+<td>普通条件分支</td>
+<td>动态委派、工具更新、人工审批</td>
+</tr>
+</tbody></table>
+<p>需要注意，Command 的 <code>goto</code> 并不意味着 Graph 中的普通 Edge 自动失效。</p>
+<p>如果一个节点同时配置了普通 Edge 和 Command 路由，两种路由都可能生效。因此设计时需要避免意外触发额外节点。</p>
+<p><strong>选型建议：普通流程分支优先使用 Conditional Edges；需要在节点内部同时决定状态更新和执行目标时，使用 Command。</strong></p>
+<h3 id="4-4-Command-还可以用于人工介入"><a href="#4-4-Command-还可以用于人工介入" class="headerlink" title="4.4 Command 还可以用于人工介入"></a>4.4 Command 还可以用于人工介入</h3><p>Command 还有一个重要用途：配合 <code>interrupt()</code> 恢复执行。</p>
+<p>例如：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123;</span><br><span class="line">  <span class="title class_">Command</span>,</span><br><span class="line">  interrupt,</span><br><span class="line">&#125; <span class="keyword">from</span> <span class="string">&quot;@langchain/langgraph&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title function_">approvalNode</span> = (<span class="params"></span>) =&gt; &#123;</span><br><span class="line">  <span class="keyword">const</span> approved = <span class="title function_">interrupt</span>(&#123;</span><br><span class="line">    <span class="attr">question</span>: <span class="string">&quot;是否允许执行该操作？&quot;</span>,</span><br><span class="line">  &#125;);</span><br><span class="line"></span><br><span class="line">  <span class="keyword">return</span> <span class="keyword">new</span> <span class="title class_">Command</span>(&#123;</span><br><span class="line">    <span class="attr">update</span>: &#123;</span><br><span class="line">      <span class="attr">status</span>: approved ? <span class="string">&quot;approved&quot;</span> : <span class="string">&quot;rejected&quot;</span>,</span><br><span class="line">    &#125;,</span><br><span class="line">    <span class="attr">goto</span>: approved ? <span class="string">&quot;execute&quot;</span> : <span class="string">&quot;cancel&quot;</span>,</span><br><span class="line">  &#125;);</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>当流程运行到 <code>interrupt()</code> 时，会暂停并等待外部输入。</p>
+<p>用户确认后：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">await</span> graph.<span class="title function_">invoke</span>(</span><br><span class="line">  <span class="keyword">new</span> <span class="title class_">Command</span>(&#123;</span><br><span class="line">    <span class="attr">resume</span>: <span class="literal">true</span>,</span><br><span class="line">  &#125;),</span><br><span class="line">  config</span><br><span class="line">);</span><br></pre></td></tr></table></figure>
+
+<p>Graph 会恢复执行，并将用户提供的值作为 <code>interrupt()</code> 的返回结果。</p>
+<p>这里需要 Checkpointer 保存执行状态，才能支持真正的暂停和恢复。</p>
+<hr>
+<h2 id="05-·-Send：动态任务分发与并行执行"><a href="#05-·-Send：动态任务分发与并行执行" class="headerlink" title="05 · Send：动态任务分发与并行执行"></a>05 · Send：动态任务分发与并行执行</h2><p>前面介绍的普通 Edge 和 Conditional Edges，通常用于连接已定义的节点。</p>
+<p>但有一种情况比较特殊：</p>
+<p><strong>任务数量在运行时才知道，需要根据数据动态创建多个任务。</strong></p>
+<p>例如：</p>
+<ul>
+<li>用户输入了 10 个研究主题，需要启动 10 个 Research Worker。</li>
+<li>一个文档包含多个章节，需要动态分配多个摘要任务。</li>
+<li>一个订单包含多个商品，需要并行执行商品处理。</li>
+</ul>
+<p>这类场景可以使用 Send。</p>
+<h3 id="5-1-Send-是什么？"><a href="#5-1-Send-是什么？" class="headerlink" title="5.1 Send 是什么？"></a>5.1 Send 是什么？</h3><p>Send 是 LangGraph 提供的动态任务分发机制。</p>
+<p>它可以在运行时向指定节点发送一份独立输入，从而动态创建执行任务。</p>
+<p>基本结构：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123; <span class="title class_">Send</span> &#125; <span class="keyword">from</span> <span class="string">&quot;@langchain/langgraph&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title function_">dispatch</span> = (<span class="params"><span class="attr">state</span>: <span class="keyword">typeof</span> <span class="title class_">State</span>.<span class="title class_">State</span></span>) =&gt; &#123;</span><br><span class="line">  <span class="keyword">return</span> state.<span class="property">tasks</span>.<span class="title function_">map</span>(</span><br><span class="line">    <span class="function">(<span class="params">task</span>) =&gt;</span> <span class="keyword">new</span> <span class="title class_">Send</span>(<span class="string">&quot;worker&quot;</span>, &#123;</span><br><span class="line">      task,</span><br><span class="line">    &#125;)</span><br><span class="line">  );</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>假设：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">tasks = [</span><br><span class="line">  <span class="string">&quot;Research LangGraph&quot;</span>,</span><br><span class="line">  <span class="string">&quot;Research AutoGen&quot;</span>,</span><br><span class="line">  <span class="string">&quot;Research CrewAI&quot;</span>,</span><br><span class="line">];</span><br></pre></td></tr></table></figure>
+
+<p>那么 Send 会动态创建三个 Worker 任务。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">     Dispatcher</span><br><span class="line">          |</span><br><span class="line">  +-------+-------+</span><br><span class="line">  |       |       |</span><br><span class="line">Send    Send    Send</span><br><span class="line">  |       |       |</span><br><span class="line">Worker  Worker  Worker</span><br><span class="line">  |       |       |</span><br><span class="line">  +-------+-------+</span><br><span class="line">          |</span><br><span class="line">       Results</span><br></pre></td></tr></table></figure>
+
+<p>每个 Worker 都会收到自己独立的输入。</p>
+<h3 id="5-2-Send-的典型应用：Map-Reduce"><a href="#5-2-Send-的典型应用：Map-Reduce" class="headerlink" title="5.2 Send 的典型应用：Map-Reduce"></a>5.2 Send 的典型应用：Map-Reduce</h3><p>Map-Reduce 是 Send 最典型的使用场景之一。</p>
+<p>假设需要对多个主题进行研究，最后汇总成一份报告。</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123;</span><br><span class="line">  <span class="title class_">StateGraph</span>,</span><br><span class="line">  <span class="title class_">StateSchema</span>,</span><br><span class="line">  <span class="variable constant_">START</span>,</span><br><span class="line">  <span class="variable constant_">END</span>,</span><br><span class="line">  <span class="title class_">Send</span>,</span><br><span class="line">&#125; <span class="keyword">from</span> <span class="string">&quot;@langchain/langgraph&quot;</span>;</span><br><span class="line"><span class="keyword">import</span> * <span class="keyword">as</span> z <span class="keyword">from</span> <span class="string">&quot;zod&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title class_">State</span> = <span class="keyword">new</span> <span class="title class_">StateSchema</span>(&#123;</span><br><span class="line">  <span class="attr">topics</span>: z.<span class="title function_">array</span>(z.<span class="title function_">string</span>()),</span><br><span class="line">  <span class="attr">results</span>: z.<span class="title function_">array</span>(z.<span class="title function_">string</span>()).<span class="title function_">default</span>([]),</span><br><span class="line">  <span class="attr">report</span>: z.<span class="title function_">string</span>().<span class="title function_">default</span>(<span class="string">&quot;&quot;</span>),</span><br><span class="line">&#125;);</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title class_">WorkerState</span> = <span class="keyword">new</span> <span class="title class_">StateSchema</span>(&#123;</span><br><span class="line">  <span class="attr">topic</span>: z.<span class="title function_">string</span>(),</span><br><span class="line">&#125;);</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title function_">worker</span> = <span class="keyword">async</span> (<span class="params"></span></span><br><span class="line"><span class="params">  <span class="attr">state</span>: <span class="keyword">typeof</span> <span class="title class_">WorkerState</span>.<span class="title class_">State</span></span></span><br><span class="line"><span class="params"></span>) =&gt; &#123;</span><br><span class="line">  <span class="comment">// 实际项目中可以调用 LLM 或搜索服务</span></span><br><span class="line">  <span class="keyword">const</span> result = <span class="string">`Research result: <span class="subst">$&#123;state.topic&#125;</span>`</span>;</span><br><span class="line"></span><br><span class="line">  <span class="keyword">return</span> &#123;</span><br><span class="line">    <span class="attr">results</span>: [result],</span><br><span class="line">  &#125;;</span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title function_">dispatch</span> = (<span class="params"><span class="attr">state</span>: <span class="keyword">typeof</span> <span class="title class_">State</span>.<span class="title class_">State</span></span>) =&gt; &#123;</span><br><span class="line">  <span class="keyword">return</span> state.<span class="property">topics</span>.<span class="title function_">map</span>(</span><br><span class="line">    <span class="function">(<span class="params">topic</span>) =&gt;</span> <span class="keyword">new</span> <span class="title class_">Send</span>(<span class="string">&quot;worker&quot;</span>, &#123; topic &#125;)</span><br><span class="line">  );</span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title function_">reduce</span> = (<span class="params"><span class="attr">state</span>: <span class="keyword">typeof</span> <span class="title class_">State</span>.<span class="title class_">State</span></span>) =&gt; &#123;</span><br><span class="line">  <span class="keyword">return</span> &#123;</span><br><span class="line">    <span class="attr">report</span>: state.<span class="property">results</span>.<span class="title function_">join</span>(<span class="string">&quot;\n&quot;</span>),</span><br><span class="line">  &#125;;</span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> graph = <span class="keyword">new</span> <span class="title class_">StateGraph</span>(<span class="title class_">State</span>)</span><br><span class="line">  .<span class="title function_">addNode</span>(<span class="string">&quot;worker&quot;</span>, worker)</span><br><span class="line">  .<span class="title function_">addNode</span>(<span class="string">&quot;reduce&quot;</span>, reduce)</span><br><span class="line">  .<span class="title function_">addConditionalEdges</span>(<span class="variable constant_">START</span>, dispatch)</span><br><span class="line">  .<span class="title function_">addEdge</span>(<span class="string">&quot;worker&quot;</span>, <span class="string">&quot;reduce&quot;</span>)</span><br><span class="line">  .<span class="title function_">addEdge</span>(<span class="string">&quot;reduce&quot;</span>, <span class="variable constant_">END</span>)</span><br><span class="line">  .<span class="title function_">compile</span>();</span><br></pre></td></tr></table></figure>
+
+<p>这里的关键是：</p>
+<ul>
+<li>Dispatcher 根据输入动态生成任务。</li>
+<li>Worker 接收各自独立的输入。</li>
+<li>多个 Worker 可以并行执行。</li>
+<li>results 通过 Reducer 合并。</li>
+<li>Reduce 节点汇总最终结果。</li>
+</ul>
+<p>注意：上述示例中的 Worker 使用了独立的输入 Schema，生产实现时需要按照 LangGraph 的节点输入、输出 Schema 和 State channel 设计正确配置共享结果字段及 Reducer。</p>
+<h3 id="5-3-Send-与-Command-的区别"><a href="#5-3-Send-与-Command-的区别" class="headerlink" title="5.3 Send 与 Command 的区别"></a>5.3 Send 与 Command 的区别</h3><p>两者都可以控制执行流程，但解决的问题不同。</p>
+<table>
+<thead>
+<tr>
+<th>对比</th>
+<th>Send</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>核心作用</td>
+<td>动态创建任务</td>
+<td>更新状态并控制路由</td>
+</tr>
+<tr>
+<td>任务数量</td>
+<td>可以动态创建多个任务</td>
+<td>指定后续执行目标</td>
+</tr>
+<tr>
+<td>并行执行</td>
+<td>主要使用场景</td>
+<td>不以此为主要目的</td>
+</tr>
+<tr>
+<td>输入数据</td>
+<td>可以为每个任务指定独立输入</td>
+<td>通过 update 更新共享状态</td>
+</tr>
+<tr>
+<td>典型场景</td>
+<td>Map-Reduce、Worker 并行</td>
+<td>Supervisor 路由、人工审批</td>
+</tr>
+</tbody></table>
+<p>简单记忆：</p>
+<ul>
+<li><strong>Send：我要动态创建多少个任务。</strong></li>
+<li><strong>Command：接下来应该执行哪个节点，同时更新哪些状态。</strong></li>
+</ul>
+<hr>
+<h2 id="06-·-Checkpointer：状态持久化与断点恢复"><a href="#06-·-Checkpointer：状态持久化与断点恢复" class="headerlink" title="06 · Checkpointer：状态持久化与断点恢复"></a>06 · Checkpointer：状态持久化与断点恢复</h2><p>如果说 State 负责管理运行过程中的数据，那么 Checkpointer 就负责把这些数据保存下来。</p>
+<p>它是 LangGraph 实现持久化执行的重要机制。</p>
+<h3 id="6-1-为什么需要-Checkpointer？"><a href="#6-1-为什么需要-Checkpointer？" class="headerlink" title="6.1 为什么需要 Checkpointer？"></a>6.1 为什么需要 Checkpointer？</h3><p>考虑一个实际场景：</p>
+<p>用户要求 Agent 研究一份报告。</p>
+<p>执行过程：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line">用户输入</span><br><span class="line">   |</span><br><span class="line">搜索资料</span><br><span class="line">   |</span><br><span class="line">分析资料</span><br><span class="line">   |</span><br><span class="line">生成初稿</span><br><span class="line">   |</span><br><span class="line">等待用户确认</span><br><span class="line">   |</span><br><span class="line">最终输出</span><br></pre></td></tr></table></figure>
+
+<p>当 Agent 执行到等待用户确认时，可能需要暂停几个小时，甚至几天。</p>
+<p>如果只是普通内存变量，程序重启后之前的执行状态就可能丢失。</p>
+<p>Checkpointer 可以将 Graph 的状态保存下来，让后续执行能够从之前的检查点继续。</p>
+<h3 id="6-2-Checkpoint-与-Thread"><a href="#6-2-Checkpoint-与-Thread" class="headerlink" title="6.2 Checkpoint 与 Thread"></a>6.2 Checkpoint 与 Thread</h3><p>这里有两个重要概念：</p>
+<p><strong>Checkpoint</strong></p>
+<p>Checkpoint 是 Graph 在某个执行时刻保存的状态快照。</p>
+<p>它不仅包含 State 数据，还包含恢复执行所需要的相关信息。</p>
+<p><strong>Thread</strong></p>
+<p>Thread 是一条持续执行的会话或工作流标识。</p>
+<p>同一个 Thread 可以包含多个 Checkpoint，记录这条执行链路的历史状态。</p>
+<p>可以这样理解：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">Thread: conversation-001</span><br><span class="line"></span><br><span class="line">Checkpoint 1</span><br><span class="line">    |</span><br><span class="line">Checkpoint 2</span><br><span class="line">    |</span><br><span class="line">Checkpoint 3</span><br><span class="line">    |</span><br><span class="line">Checkpoint 4</span><br></pre></td></tr></table></figure>
+
+<p>每次执行过程中，LangGraph 都可以在 Super-step 边界保存状态快照。</p>
+<h3 id="6-3-使用-MemorySaver"><a href="#6-3-使用-MemorySaver" class="headerlink" title="6.3 使用 MemorySaver"></a>6.3 使用 MemorySaver</h3><p>LangGraph 提供了 MemorySaver，适合本地开发和测试。</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123;</span><br><span class="line">  <span class="title class_">MemorySaver</span>,</span><br><span class="line">  <span class="title class_">StateGraph</span>,</span><br><span class="line">&#125; <span class="keyword">from</span> <span class="string">&quot;@langchain/langgraph&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> checkpointer = <span class="keyword">new</span> <span class="title class_">MemorySaver</span>();</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> graph = <span class="keyword">new</span> <span class="title class_">StateGraph</span>(<span class="title class_">State</span>)</span><br><span class="line">  <span class="comment">// 添加节点和边</span></span><br><span class="line">  .<span class="title function_">compile</span>(&#123;</span><br><span class="line">    checkpointer,</span><br><span class="line">  &#125;);</span><br></pre></td></tr></table></figure>
+
+<p>执行时需要提供 thread_id：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">const</span> config = &#123;</span><br><span class="line">  <span class="attr">configurable</span>: &#123;</span><br><span class="line">    <span class="attr">thread_id</span>: <span class="string">&quot;conversation-001&quot;</span>,</span><br><span class="line">  &#125;,</span><br><span class="line">&#125;;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> result = <span class="keyword">await</span> graph.<span class="title function_">invoke</span>(</span><br><span class="line">  &#123;</span><br><span class="line">    <span class="attr">input</span>: <span class="string">&quot;Research LangGraph&quot;</span>,</span><br><span class="line">  &#125;,</span><br><span class="line">  config</span><br><span class="line">);</span><br></pre></td></tr></table></figure>
+
+<p>同一个 thread_id 表示使用同一条持久化执行链路。</p>
+<p>后续再次调用 Graph 时，可以读取该 Thread 保存的状态。</p>
+<p>需要注意：MemorySaver 只保存在进程内存中，进程重启后数据会丢失，不适合生产环境的持久化需求。</p>
+<h3 id="6-4-生产环境使用数据库持久化"><a href="#6-4-生产环境使用数据库持久化" class="headerlink" title="6.4 生产环境使用数据库持久化"></a>6.4 生产环境使用数据库持久化</h3><p>实际项目中，可以根据部署环境选择不同的 Checkpointer：</p>
+<table>
+<thead>
+<tr>
+<th>Checkpointer</th>
+<th>存储方式</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MemorySaver</td>
+<td>内存</td>
+<td>开发、测试</td>
+</tr>
+<tr>
+<td>SqliteSaver</td>
+<td>SQLite</td>
+<td>本地应用、小型项目</td>
+</tr>
+<tr>
+<td>PostgresSaver</td>
+<td>PostgreSQL</td>
+<td>生产环境</td>
+</tr>
+<tr>
+<td>MongoDBSaver</td>
+<td>MongoDB</td>
+<td>已使用 MongoDB 的项目</td>
+</tr>
+<tr>
+<td>RedisSaver</td>
+<td>Redis</td>
+<td>需要 Redis 持久化集成的场景</td>
+</tr>
+</tbody></table>
+<p>例如 PostgreSQL：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123; <span class="title class_">PostgresSaver</span> &#125; <span class="keyword">from</span></span><br><span class="line">  <span class="string">&quot;@langchain/langgraph-checkpoint-postgres&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> checkpointer = <span class="title class_">PostgresSaver</span>.<span class="title function_">fromConnString</span>(</span><br><span class="line">  process.<span class="property">env</span>.<span class="property">DATABASE_URL</span>!</span><br><span class="line">);</span><br><span class="line"></span><br><span class="line"><span class="keyword">await</span> checkpointer.<span class="title function_">setup</span>();</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> graph = <span class="keyword">new</span> <span class="title class_">StateGraph</span>(<span class="title class_">State</span>)</span><br><span class="line">  <span class="comment">// 添加节点和边</span></span><br><span class="line">  .<span class="title function_">compile</span>(&#123;</span><br><span class="line">    checkpointer,</span><br><span class="line">  &#125;);</span><br></pre></td></tr></table></figure>
+
+<p>具体初始化方式需要结合所使用的 Checkpointer 版本和部署方式。</p>
+<h3 id="6-5-Checkpointer-能解决什么问题？"><a href="#6-5-Checkpointer-能解决什么问题？" class="headerlink" title="6.5 Checkpointer 能解决什么问题？"></a>6.5 Checkpointer 能解决什么问题？</h3><table>
+<thead>
+<tr>
+<th>能力</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Memory</td>
+<td>在同一个 Thread 中保留对话状态</td>
+</tr>
+<tr>
+<td>Human-in-the-loop</td>
+<td>暂停任务，等待人工输入</td>
+</tr>
+<tr>
+<td>Resume</td>
+<td>从已有状态恢复未完成任务</td>
+</tr>
+<tr>
+<td>Time Travel</td>
+<td>查看历史状态，回放或从历史检查点分叉执行</td>
+</tr>
+<tr>
+<td>Fault Tolerance</td>
+<td>在失败后从可恢复的检查点继续执行</td>
+</tr>
+</tbody></table>
+<p>这里需要特别注意：</p>
+<p>Checkpointer 不等于完整的长期记忆系统。</p>
+<p>LangGraph 中还有 Store 机制：</p>
+<ul>
+<li>Checkpointer：保存当前 Thread 的执行状态，适合短期会话记忆。</li>
+<li>Store：保存跨 Thread 的长期数据，适合用户偏好、知识和持久化业务信息。</li>
+</ul>
+<p>两者可以配合使用。</p>
+<hr>
+<h2 id="07-·-Tool-Calling：Agent-如何调用工具"><a href="#07-·-Tool-Calling：Agent-如何调用工具" class="headerlink" title="07 · Tool Calling：Agent 如何调用工具"></a>07 · Tool Calling：Agent 如何调用工具</h2><p>前面几个机制主要关注 Graph 内部的状态和执行过程。</p>
+<p>Tool Calling 则是 Agent 与外部能力交互的重要机制。</p>
+<p>例如：</p>
+<ul>
+<li>调用搜索引擎获取信息。</li>
+<li>调用数据库查询数据。</li>
+<li>调用 API 创建订单。</li>
+<li>调用文件系统读写文件。</li>
+</ul>
+<p>Tool Calling 的核心流程是：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br></pre></td><td class="code"><pre><span class="line">    User Input</span><br><span class="line">         |</span><br><span class="line">       Agent</span><br><span class="line">         |</span><br><span class="line">   LLM 判断是否需要工具</span><br><span class="line">         |</span><br><span class="line">    +----+----+</span><br><span class="line">    |         |</span><br><span class="line">Tool Call   普通回答</span><br><span class="line">    |</span><br><span class="line">  ToolNode</span><br><span class="line">    |</span><br><span class="line">执行具体工具</span><br><span class="line">    |</span><br><span class="line">ToolMessage</span><br><span class="line">    |</span><br><span class="line">   Agent</span><br><span class="line">    |</span><br><span class="line"> 最终回答</span><br></pre></td></tr></table></figure>
+
+<h3 id="7-1-定义工具"><a href="#7-1-定义工具" class="headerlink" title="7.1 定义工具"></a>7.1 定义工具</h3><p>在 LangChain 中，可以使用 <code>tool()</code> 定义工具。</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123; tool &#125; <span class="keyword">from</span> <span class="string">&quot;langchain&quot;</span>;</span><br><span class="line"><span class="keyword">import</span> * <span class="keyword">as</span> z <span class="keyword">from</span> <span class="string">&quot;zod&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> searchTool = <span class="title function_">tool</span>(</span><br><span class="line">  <span class="title function_">async</span> (&#123; query &#125;) =&gt; &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="string">`Search result for: <span class="subst">$&#123;query&#125;</span>`</span>;</span><br><span class="line">  &#125;,</span><br><span class="line">  &#123;</span><br><span class="line">    <span class="attr">name</span>: <span class="string">&quot;search&quot;</span>,</span><br><span class="line">    <span class="attr">description</span>: <span class="string">&quot;Search information from the web&quot;</span>,</span><br><span class="line">    <span class="attr">schema</span>: z.<span class="title function_">object</span>(&#123;</span><br><span class="line">      <span class="attr">query</span>: z.<span class="title function_">string</span>(),</span><br><span class="line">    &#125;),</span><br><span class="line">  &#125;</span><br><span class="line">);</span><br></pre></td></tr></table></figure>
+
+<p>工具定义包含：</p>
+<ul>
+<li>name：工具名称。</li>
+<li>description：工具描述，帮助模型理解何时调用。</li>
+<li>schema：工具参数结构。</li>
+<li>function：实际执行逻辑。</li>
+</ul>
+<h3 id="7-2-Agent-如何调用工具？"><a href="#7-2-Agent-如何调用工具？" class="headerlink" title="7.2 Agent 如何调用工具？"></a>7.2 Agent 如何调用工具？</h3><p>LLM 本身并不会直接执行工具。</p>
+<p>它负责根据上下文判断是否需要调用工具，并生成符合工具 Schema 的调用请求。</p>
+<p>应用程序负责真正执行工具，再将执行结果返回给模型。</p>
+<p>在 LangGraph 中，可以使用预置的 <code>ToolNode</code> 来处理工具执行。</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">import</span> &#123;</span><br><span class="line">  <span class="title class_">StateGraph</span>,</span><br><span class="line">  <span class="title class_">StateSchema</span>,</span><br><span class="line">  <span class="title class_">MessagesValue</span>,</span><br><span class="line">  <span class="variable constant_">START</span>,</span><br><span class="line">  <span class="variable constant_">END</span>,</span><br><span class="line">  <span class="title class_">ToolNode</span>,</span><br><span class="line">&#125; <span class="keyword">from</span> <span class="string">&quot;@langchain/langgraph&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">import</span> &#123; <span class="title class_">AIMessage</span> &#125; <span class="keyword">from</span> <span class="string">&quot;@langchain/core/messages&quot;</span>;</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> <span class="title class_">AgentState</span> = <span class="keyword">new</span> <span class="title class_">StateSchema</span>(&#123;</span><br><span class="line">  <span class="attr">messages</span>: <span class="title class_">MessagesValue</span>,</span><br><span class="line">&#125;);</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> tools = [searchTool];</span><br><span class="line"></span><br><span class="line"><span class="keyword">const</span> toolNode = <span class="keyword">new</span> <span class="title class_">ToolNode</span>(tools);</span><br></pre></td></tr></table></figure>
+
+<p>Agent 节点负责调用模型：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">const</span> <span class="title function_">agentNode</span> = <span class="keyword">async</span> (<span class="params"></span></span><br><span class="line"><span class="params">  <span class="attr">state</span>: <span class="keyword">typeof</span> <span class="title class_">AgentState</span>.<span class="title class_">State</span></span></span><br><span class="line"><span class="params"></span>) =&gt; &#123;</span><br><span class="line">  <span class="keyword">const</span> response = <span class="keyword">await</span> model</span><br><span class="line">    .<span class="title function_">bindTools</span>(tools)</span><br><span class="line">    .<span class="title function_">invoke</span>(state.<span class="property">messages</span>);</span><br><span class="line"></span><br><span class="line">  <span class="keyword">return</span> &#123;</span><br><span class="line">    <span class="attr">messages</span>: [response],</span><br><span class="line">  &#125;;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>接下来判断是否需要调用工具：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">const</span> <span class="title function_">route</span> = (<span class="params"></span></span><br><span class="line"><span class="params">  <span class="attr">state</span>: <span class="keyword">typeof</span> <span class="title class_">AgentState</span>.<span class="title class_">State</span></span></span><br><span class="line"><span class="params"></span>) =&gt; &#123;</span><br><span class="line">  <span class="keyword">const</span> lastMessage = state.<span class="property">messages</span>.<span class="title function_">at</span>(-<span class="number">1</span>);</span><br><span class="line"></span><br><span class="line">  <span class="keyword">if</span> (</span><br><span class="line">    <span class="title class_">AIMessage</span>.<span class="title function_">isInstance</span>(lastMessage) &amp;&amp;</span><br><span class="line">    lastMessage.<span class="property">tool_calls</span>?.<span class="property">length</span></span><br><span class="line">  ) &#123;</span><br><span class="line">    <span class="keyword">return</span> <span class="string">&quot;tools&quot;</span>;</span><br><span class="line">  &#125;</span><br><span class="line"></span><br><span class="line">  <span class="keyword">return</span> <span class="variable constant_">END</span>;</span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<p>构建 Graph：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">const</span> graph = <span class="keyword">new</span> <span class="title class_">StateGraph</span>(<span class="title class_">AgentState</span>)</span><br><span class="line">  .<span class="title function_">addNode</span>(<span class="string">&quot;agent&quot;</span>, agentNode)</span><br><span class="line">  .<span class="title function_">addNode</span>(<span class="string">&quot;tools&quot;</span>, toolNode)</span><br><span class="line">  .<span class="title function_">addEdge</span>(<span class="variable constant_">START</span>, <span class="string">&quot;agent&quot;</span>)</span><br><span class="line">  .<span class="title function_">addConditionalEdges</span>(<span class="string">&quot;agent&quot;</span>, route)</span><br><span class="line">  .<span class="title function_">addEdge</span>(<span class="string">&quot;tools&quot;</span>, <span class="string">&quot;agent&quot;</span>)</span><br><span class="line">  .<span class="title function_">compile</span>();</span><br></pre></td></tr></table></figure>
+
+<p>执行过程：</p>
+<ol>
+<li>Agent 接收用户输入。</li>
+<li>LLM 判断是否需要调用工具。</li>
+<li>如果存在 Tool Call，则路由到 ToolNode。</li>
+<li>ToolNode 执行对应工具。</li>
+<li>工具结果以 ToolMessage 的形式返回。</li>
+<li>Agent 再次调用 LLM，生成最终回答。</li>
+</ol>
+<h3 id="7-3-Tool-Calling-与-Handoff-的区别"><a href="#7-3-Tool-Calling-与-Handoff-的区别" class="headerlink" title="7.3 Tool Calling 与 Handoff 的区别"></a>7.3 Tool Calling 与 Handoff 的区别</h3><p>这两个概念在多 Agent 系统中容易混淆。</p>
+<table>
+<thead>
+<tr>
+<th>对比</th>
+<th>Tool Calling</th>
+<th>Handoff</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>主要目的</td>
+<td>调用外部工具</td>
+<td>将任务交给其他 Agent</td>
+</tr>
+<tr>
+<td>执行对象</td>
+<td>Tool</td>
+<td>Agent</td>
+</tr>
+<tr>
+<td>是否涉及 Agent 切换</td>
+<td>不一定</td>
+<td>是</td>
+</tr>
+<tr>
+<td>典型场景</td>
+<td>搜索、数据库、API</td>
+<td>Supervisor 委派、Agent 协作</td>
+</tr>
+</tbody></table>
+<p>需要注意，Tool Calling 是模型与工具之间的交互机制，而 Handoff 是 Agent 之间的控制权转移机制。</p>
+<p>二者可以结合使用：一个 Agent 可以通过工具接口将任务委派给另一个 Agent。</p>
+<hr>
+<h2 id="08-·-Runtime-机制之间的关系"><a href="#08-·-Runtime-机制之间的关系" class="headerlink" title="08 · Runtime 机制之间的关系"></a>08 · Runtime 机制之间的关系</h2><p>前面分别介绍了六个核心机制，现在把它们放在一起看。</p>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>核心职责</th>
+<th>解决的问题</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>State</td>
+<td>状态管理</td>
+<td>节点之间如何共享数据？</td>
+</tr>
+<tr>
+<td>Reducer</td>
+<td>状态合并</td>
+<td>多个节点更新同一字段怎么办？</td>
+</tr>
+<tr>
+<td>Command</td>
+<td>状态更新与路由</td>
+<td>如何同时更新状态和决定下一步？</td>
+</tr>
+<tr>
+<td>Send</td>
+<td>动态任务分发</td>
+<td>如何根据数据动态创建并行任务？</td>
+</tr>
+<tr>
+<td>Checkpointer</td>
+<td>状态持久化</td>
+<td>如何保存和恢复执行过程？</td>
+</tr>
+<tr>
+<td>Tool Calling</td>
+<td>外部能力调用</td>
+<td>Agent 如何使用工具？</td>
+</tr>
+</tbody></table>
+<p>它们不是互相独立的六种功能，而是相互配合的运行时机制。</p>
+<p>例如，一个多 Agent 研究任务：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br></pre></td><td class="code"><pre><span class="line">用户输入</span><br><span class="line">   |</span><br><span class="line">   v</span><br><span class="line">Supervisor</span><br><span class="line">   |</span><br><span class="line">   | Send</span><br><span class="line">   |</span><br><span class="line">   +----------+----------+</span><br><span class="line">   |          |          |</span><br><span class="line">Research A  Research B  Research C</span><br><span class="line">   |          |          |</span><br><span class="line">   +----------+----------+</span><br><span class="line">              |</span><br><span class="line">          Reducer</span><br><span class="line">              |</span><br><span class="line">          Shared State</span><br><span class="line">              |</span><br><span class="line">          Summarizer</span><br><span class="line">              |</span><br><span class="line">          Command</span><br><span class="line">              |</span><br><span class="line">          Final Agent</span><br><span class="line">              |</span><br><span class="line">             END</span><br></pre></td></tr></table></figure>
+
+<p>在这个过程中：</p>
+<ul>
+<li>State 保存用户任务和研究结果。</li>
+<li>Send 动态创建多个 Research Worker。</li>
+<li>Reducer 合并不同 Worker 的执行结果。</li>
+<li>Tool Calling 让 Worker 可以调用搜索工具。</li>
+<li>Command 根据执行结果决定下一步路由。</li>
+<li>Checkpointer 在执行过程中保存状态，支持暂停和恢复。</li>
+</ul>
+<p>这就是 LangGraph Runtime 各种机制协同工作的方式。</p>
+<hr>
+<h2 id="09-·-总结：四篇文章构成的-LangGraph-知识体系"><a href="#09-·-总结：四篇文章构成的-LangGraph-知识体系" class="headerlink" title="09 · 总结：四篇文章构成的 LangGraph 知识体系"></a>09 · 总结：四篇文章构成的 LangGraph 知识体系</h2><p>到这里，LangGraph 多 Agent 架构系列的四个主题就全部完成了。</p>
+<p>回顾整个系列：</p>
+<table>
+<thead>
+<tr>
+<th>篇章</th>
+<th>主题</th>
+<th>核心问题</th>
+<th>代表概念</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>01</td>
+<td>Architecture</td>
+<td>Agent 应该如何组织？</td>
+<td>Supervisor、Network、Hierarchical</td>
+</tr>
+<tr>
+<td>02</td>
+<td>Collaboration</td>
+<td>多个 Agent 如何协作？</td>
+<td>Subagent、Subgraph、Handoff</td>
+</tr>
+<tr>
+<td>03</td>
+<td>Control Flow</td>
+<td>任务应该如何流转？</td>
+<td>Routing、Loop、Interrupt</td>
+</tr>
+<tr>
+<td>04</td>
+<td>Runtime</td>
+<td>Graph 如何运行和管理状态？</td>
+<td>State、Reducer、Command、Send、Checkpointer</td>
+</tr>
+</tbody></table>
+<p>四个主题分别从不同角度解决多 Agent 系统的设计问题：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">Architecture</span><br><span class="line">  编排架构</span><br><span class="line">      |</span><br><span class="line">      v</span><br><span class="line">Collaboration</span><br><span class="line">   协作机制</span><br><span class="line">      |</span><br><span class="line">      v</span><br><span class="line"> Control Flow</span><br><span class="line">    流程控制</span><br><span class="line">      |</span><br><span class="line">      v</span><br><span class="line">   Runtime</span><br><span class="line">   运行时机制</span><br></pre></td></tr></table></figure>
+
+<p>如果把 LangGraph 看作一个多 Agent 系统的开发框架：</p>
+<ul>
+<li>Architecture 决定整体结构。</li>
+<li>Collaboration 决定 Agent 之间的协作关系。</li>
+<li>Control Flow 决定任务的执行路径。</li>
+<li>Runtime 决定状态、任务和执行过程如何被管理。</li>
+</ul>
+<p><strong>架构决定怎么组织，协作决定怎么配合，流程控制决定怎么流转，运行时机制决定这一切如何真正执行。</strong></p>
+<p>这四个维度构成了理解 LangGraph 多 Agent 系统的一套完整知识框架。</p>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -3069,316 +3807,6 @@
 </tbody></table>
 <hr>
 <p>下一篇（系列完结篇）：《深入浅出 MCP 系列教程（五）：工程落地与选型》，将讲解 SDK 上手、安全模型、网关架构、可观测性，以及 MCP 与 Function Calling &#x2F; Agent 框架 &#x2F; A2A 的对比与选型决策。</p>
-
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2026/11/06/MCP-Transport-Stdio-Streamable-HTTP/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Jack">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Jack N @ GitHub">
-      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Jack N @ GitHub">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2026/11/06/MCP-Transport-Stdio-Streamable-HTTP/" class="post-title-link" itemprop="url">深入浅出 MCP 系列教程（三）：传输层实战</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2026-11-06 09:00:00" itemprop="dateCreated datePublished" datetime="2026-11-06T09:00:00+08:00">2026-11-06</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <blockquote>
-<p>本系列共 5 篇。前两篇讲解了协议基础与三大核心原语，本篇讲解传输层：协议报文如何在进程之间、跨机器网络上传递。覆盖 stdio 与 Streamable HTTP 两种官方传输的完整规范、握手流程、鉴权、会话管理与高频坑点。</p>
-</blockquote>
-<h2 id="一、传输层与协议层的边界"><a href="#一、传输层与协议层的边界" class="headerlink" title="一、传输层与协议层的边界"></a>一、传输层与协议层的边界</h2><p>先建立一条最重要的分界线：</p>
-<ul>
-<li><strong>协议层</strong>：规定消息结构、method、字段、会话顺序、capability 协商；报文本身和”怎么走”无关；</li>
-<li><strong>传输层</strong>：只负责字节流的打包、分割、投递、保序、连接维持；传输层<strong>不理解</strong> <code>tools/call</code>、<code>resources/read</code> 的业务含义。</li>
-</ul>
-<p>一条核心推论：只要能把 JSON-RPC 消息可靠、有序地双向投递，理论上就可以实现自定义传输（WebSocket、Unix Socket、串口等），只是官方只标准化 stdio 和 Streamable HTTP。</p>
-<h3 id="传输层必须保证的最小契约"><a href="#传输层必须保证的最小契约" class="headerlink" title="传输层必须保证的最小契约"></a>传输层必须保证的最小契约</h3><ol>
-<li><strong>消息边界可识别</strong>：接收方可以精准切分出一条条独立的 JSON-RPC 对象；</li>
-<li><strong>顺序</strong>：同一连接上发送顺序和接收顺序一致（流保序）；</li>
-<li><strong>双向</strong>：Client ↔ Server 都可以主动发消息（通知、反向 sampling 请求）；</li>
-<li><strong>连接断开感知</strong>：上层协议收到断开事件，自动销毁会话、订阅、状态。</li>
-</ol>
-<h3 id="传输层不负责"><a href="#传输层不负责" class="headerlink" title="传输层不负责"></a>传输层不负责</h3><p>版本兼容、capability 校验、业务权限过滤、报文 Schema 校验、消息重试（重试是上层业务逻辑）。</p>
-<h2 id="二、stdio-传输（本地子进程传输）"><a href="#二、stdio-传输（本地子进程传输）" class="headerlink" title="二、stdio 传输（本地子进程传输）"></a>二、stdio 传输（本地子进程传输）</h2><p>stdio 是本地场景默认、最简单、目前生态最成熟的传输方式。典型场景：Claude Desktop、本地 IDE 插件在本机启动一个独立子进程作为 MCP Server。</p>
-<h3 id="2-1-整体模型"><a href="#2-1-整体模型" class="headerlink" title="2.1 整体模型"></a>2.1 整体模型</h3><p>Host（Client）使用进程创建 API（spawn &#x2F; fork）启动 Server 可执行文件，绑定三个标准流：</p>
-<ul>
-<li><code>stdin</code>：Client → Server，发给 Server 的所有 JSON-RPC 请求、通知；</li>
-<li><code>stdout</code>：Server → Client，返回的响应、推送通知；</li>
-<li><code>stderr</code>：独立日志流，<strong>不属于 MCP 协议通道</strong>。</li>
-</ul>
-<h3 id="2-2-消息分割规则：JSON-Lines（JSONL）"><a href="#2-2-消息分割规则：JSON-Lines（JSONL）" class="headerlink" title="2.2 消息分割规则：JSON Lines（JSONL）"></a>2.2 消息分割规则：JSON Lines（JSONL）</h3><p>stdio 是无边界字节流，约定：<strong>每一条独立的 JSON-RPC 消息单独占一行，以换行符 <code>\n</code> 作为消息分隔符</strong>。每一行 &#x3D; 一条完整 JSON 对象，不能把一条消息拆成多行，也不能一行塞多条消息。</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">&#123;&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:&quot;init-001&quot;,&quot;method&quot;:&quot;initialize&quot;,&quot;params&quot;:&#123;...&#125;&#125;\n</span><br><span class="line">&#123;&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:&quot;init-001&quot;,&quot;result&quot;:&#123;...&#125;&#125;\n</span><br><span class="line">&#123;&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;method&quot;:&quot;initialized&quot;,&quot;params&quot;:&#123;&#125;&#125;\n</span><br></pre></td></tr></table></figure>
-
-<p>接收方逻辑：持续读流，按 <code>\n</code> 切分行；对每一行 trim 后尝试 JSON parse；解析失败视为传输坏消息，上报日志、丢弃该行，不直接杀死整个会话。</p>
-<h3 id="2-3-stderr-的严格约定（最经典的坑）"><a href="#2-3-stderr-的严格约定（最经典的坑）" class="headerlink" title="2.3 stderr 的严格约定（最经典的坑）"></a>2.3 stderr 的严格约定（最经典的坑）</h3><p>Server 绝对不可以把协议消息输出到 stderr；同时，Server 不能随便往 stdout 打印调试日志。</p>
-<ul>
-<li>✅ stdout：只输出合法、单行 JSON-RPC</li>
-<li>✅ stderr：日志、调试、报错、堆栈</li>
-<li>❌ 错误写法：在 Server 代码里随便 <code>console.log(&quot;开始启动&quot;)</code>，这条文本会混进 stdout，破坏 JSONL 流，导致 Client 解析报错、握手直接失败</li>
-</ul>
-<p>新手最常见故障：启动 Server 后 Client 一直卡在初始化，报 JSON parse error，根源就是 Server 在 stdout 打了非 JSON 的调试文本。</p>
-<h3 id="2-4-进程生命周期与会话绑定"><a href="#2-4-进程生命周期与会话绑定" class="headerlink" title="2.4 进程生命周期与会话绑定"></a>2.4 进程生命周期与会话绑定</h3><p>stdio 模式：<strong>一个进程实例对应唯一一条 MCP 会话</strong>。</p>
-<ul>
-<li>Client 启动进程 → 开启会话；进程退出（正常 exit、崩溃、被 kill），流直接关闭，会话销毁，所有订阅、状态全部丢失；</li>
-<li>想重新会话必须重新 spawn 全新进程，从头走完整握手；</li>
-<li>Client 一般通过 <code>SIGTERM</code> 请求 Server 优雅退出；如果 Client 先退出，子进程可能变成孤儿进程，好的实现要做进程组托管。</li>
-</ul>
-<h3 id="2-5-配置传递"><a href="#2-5-配置传递" class="headerlink" title="2.5 配置传递"></a>2.5 配置传递</h3><p>启动子进程时，Client 通过命令行参数 + 环境变量给 Server 传递配置（数据库连接串、文件根目录、密钥、配置路径），而不是通过 MCP 报文。敏感密钥放环境变量比命令行稍微安全一点（命令行在进程列表更容易被看到），但仍然不是安全远程方案，stdio 仅限本机。</p>
-<figure class="highlight js"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">const</span> cp = <span class="title function_">spawn</span>(<span class="string">&quot;mcp-fileserver&quot;</span>, [], &#123;</span><br><span class="line">  <span class="attr">env</span>: &#123; <span class="attr">ROOT</span>: <span class="string">&quot;/home/user/docs&quot;</span> &#125;</span><br><span class="line">&#125;);</span><br><span class="line"><span class="comment">// cp.stdin -&gt; 发消息</span></span><br><span class="line"><span class="comment">// cp.stdout -&gt; 读消息</span></span><br><span class="line"><span class="comment">// cp.stderr -&gt; 单独收集日志</span></span><br></pre></td></tr></table></figure>
-
-<h3 id="2-6-优缺点与适用边界"><a href="#2-6-优缺点与适用边界" class="headerlink" title="2.6 优缺点与适用边界"></a>2.6 优缺点与适用边界</h3><p>优点：</p>
-<ul>
-<li>零网络配置、不需要端口、不需要鉴权；</li>
-<li>生态成熟，绝大多数开源 MCP Server 默认支持；</li>
-<li>隔离天然：每个 Server 独立进程，崩溃不会直接搞崩 Host。</li>
-</ul>
-<p>缺点：</p>
-<ul>
-<li><strong>只能本机使用</strong>，不能跨机器；</li>
-<li>进程启动有冷启动开销；进程管理复杂（僵尸进程、卡死进程）；</li>
-<li>大流量场景下流阻塞风险（缓冲区满，互相卡住）。</li>
-</ul>
-<h3 id="2-7-stdio-高频坑清单"><a href="#2-7-stdio-高频坑清单" class="headerlink" title="2.7 stdio 高频坑清单"></a>2.7 stdio 高频坑清单</h3><ol>
-<li>平台换行符：Windows <code>\r\n</code>，解析时必须同时兼容；</li>
-<li>缓冲区：部分语言标准库会做行缓冲&#x2F;块缓冲，stdout 没有自动 flush，消息会卡在缓冲区不发出去（Python &#x2F; C++ 实现常踩）；</li>
-<li>二进制内容：blob base64 放在 JSON 内部，而不是直接裸流；</li>
-<li>不要在初始化之前就输出任何 stdout；</li>
-<li>超长单行 JSON 注意解析内存上限，防止超大报文 OOM。</li>
-</ol>
-<h2 id="三、Streamable-HTTP（远程网络传输）"><a href="#三、Streamable-HTTP（远程网络传输）" class="headerlink" title="三、Streamable HTTP（远程网络传输）"></a>三、Streamable HTTP（远程网络传输）</h2><p>当 MCP Server 不在本机，跑在内网另一台机器、云端容器，就需要 Streamable HTTP。它是官方标准化的远程传输方案，核心是：<strong>HTTP POST 上行 + SSE（Server-Sent Events）下行</strong>。</p>
-<p>为什么不用 WebSocket？官方设计选择：复用 HTTP 基础设施、更容易穿过反向代理、防火墙、鉴权中间件，同时保持双向消息通道。</p>
-<h3 id="3-1-架构总览"><a href="#3-1-架构总览" class="headerlink" title="3.1 架构总览"></a>3.1 架构总览</h3><p>两条独立逻辑通道，复用同一个 HTTP 服务：</p>
-<ol>
-<li><p><strong>上行通道（Client → Server）：POST 请求</strong><br>Client 把 JSON-RPC 消息放在 POST body 发给服务端点；服务返回 202 Accepted（接收成功）或错误码。</p>
-</li>
-<li><p><strong>下行通道（Server → Client）：SSE 长连接</strong><br>Client 发起一个 GET 请求，请求头 <code>Accept: text/event-stream</code>，建立 SSE；之后 Server 通过这个流持续推送响应、通知、sampling 请求。</p>
-</li>
-</ol>
-<blockquote>
-<p>关键点：两条通道解耦，靠一个会话标识符绑定在一起。</p>
-</blockquote>
-<h3 id="3-2-会话-ID（sessionId）"><a href="#3-2-会话-ID（sessionId）" class="headerlink" title="3.2 会话 ID（sessionId）"></a>3.2 会话 ID（sessionId）</h3><p>Streamable HTTP 的核心是 <code>sessionId</code>：</p>
-<ul>
-<li>Client 在握手阶段和服务协商得到一个 <code>sessionId</code>；</li>
-<li>后续所有 POST 上行请求、SSE 下行连接都必须带上它；</li>
-<li>Server 用 sessionId 把不同 HTTP 请求归到同一个 MCP 会话；</li>
-<li>sessionId 是服务端生成的不透明字符串，通常放在 HTTP header。</li>
-</ul>
-<p>对比 stdio：stdio 天然一个进程 &#x3D; 一个会话；HTTP 传输是无状态协议，必须用 sessionId 绑定会话上下文、订阅、能力协商结果。</p>
-<h3 id="3-3-完整握手流程"><a href="#3-3-完整握手流程" class="headerlink" title="3.3 完整握手流程"></a>3.3 完整握手流程</h3><ol>
-<li>Client 发起初始化请求，请求建立会话；</li>
-<li>Server 生成唯一 <code>sessionId</code> 返回；</li>
-<li>Client 使用这个 sessionId，打开 SSE GET 长连接，用于接收下行消息；</li>
-<li>Client 在同一会话内，通过 POST 发送第一条 <code>initialize</code> JSON-RPC 请求；</li>
-<li>Server 在 SSE 流返回 initialize 响应；</li>
-<li>Client 收到响应后，继续 POST 发送 <code>initialized</code> 通知；</li>
-<li>握手完成，进入正常交互：Client 所有往外发的消息走 POST；Server 所有往外推送走 SSE；</li>
-<li>SSE 断开：Client 携带同一个 sessionId 重连；服务端会话可配置超时保留，避免每次断连全部重建。</li>
-</ol>
-<blockquote>
-<p>MCP 协议层的握手顺序（initialize → 等待响应 → initialized）完全不变，只是报文承载在 HTTP&#x2F;SSE 上。</p>
-</blockquote>
-<h3 id="3-4-SSE-事件格式"><a href="#3-4-SSE-事件格式" class="headerlink" title="3.4 SSE 事件格式"></a>3.4 SSE 事件格式</h3><p>每一条 MCP JSON-RPC 消息封装成一个 event，event name 一般为 <code>message</code>，<code>data</code> 字段存放 JSON 字符串：</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">event: message</span><br><span class="line">data: &#123;&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:&quot;init-001&quot;,&quot;result&quot;:&#123;&quot;protocolVersion&quot;:&quot;0.1.0&quot;,...&#125;&#125;</span><br><span class="line"></span><br><span class="line">event: message</span><br><span class="line">data: &#123;&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;method&quot;:&quot;notifications/resources/updated&quot;,&quot;params&quot;:&#123;&quot;uri&quot;:&quot;file:///demo.txt&quot;&#125;&#125;</span><br></pre></td></tr></table></figure>
-
-<p>SSE 自带 <code>retry</code> 字段，通知 Client 断线之后等待多久重试连接，刚好适配重连逻辑。</p>
-<h3 id="3-5-上行-POST-请求规范"><a href="#3-5-上行-POST-请求规范" class="headerlink" title="3.5 上行 POST 请求规范"></a>3.5 上行 POST 请求规范</h3><ul>
-<li>Content-Type：<code>application/json</code></li>
-<li>Body：单条 JSON-RPC 对象（官方不鼓励 batch）</li>
-<li>Header：携带 <code>Mcp-Session-Id: xxx</code></li>
-<li>成功接收：返回 <code>202 Accepted</code>，<strong>不把响应放在这个 POST 的 body；响应一定从 SSE 返回</strong></li>
-<li>参数非法、session 不存在：返回 400 &#x2F; 401 &#x2F; 404 &#x2F; 429 等 HTTP 状态码</li>
-</ul>
-<blockquote>
-<p>这是很多人理解偏差的地方：POST 只是”投递消息”，不是 RPC 同步等待返回；返回走 SSE。</p>
-</blockquote>
-<h3 id="3-6-鉴权方案"><a href="#3-6-鉴权方案" class="headerlink" title="3.6 鉴权方案"></a>3.6 鉴权方案</h3><p>官方没有内置一套 auth，而是复用 HTTP 标准鉴权：</p>
-<ol>
-<li><strong>Bearer Token（最常用）</strong>：<code>Authorization: Bearer xxx</code>；</li>
-<li><strong>API Key</strong>：header &#x2F; query 参数；</li>
-<li><strong>OAuth2 &#x2F; OIDC</strong>：适合企业 SSO；</li>
-<li><strong>mTLS</strong>：机器间可信通信，高安全内网。</li>
-</ol>
-<p>安全提醒：</p>
-<ul>
-<li>绝对不要用 URL query 放长期密钥，日志容易泄露；优先 Authorization header；</li>
-<li><strong>sessionId ≠ 身份凭证</strong>：sessionId 只是会话句柄，鉴权独立于会话；</li>
-<li>服务端要做：会话超时、闲置回收、主动失效（登出）、限流。</li>
-</ul>
-<h3 id="3-7-重连、心跳、会话超时"><a href="#3-7-重连、心跳、会话超时" class="headerlink" title="3.7 重连、心跳、会话超时"></a>3.7 重连、心跳、会话超时</h3><p>网络传输一定会断：WiFi 切换、代理重启、负载均衡切流。标准实现策略：</p>
-<ol>
-<li>SSE 客户端监听 error &#x2F; close 事件，按服务给出的 retry 间隔重试；</li>
-<li>会话还在有效期：重连后继续接收消息，不需要重新走 MCP initialize；</li>
-<li>会话已超时销毁：重连失败，必须全新创建 session、完整重新握手；</li>
-<li>心跳：可用自定义 notification 双向心跳，探测对端是否存活；</li>
-<li>服务端策略：闲置 N 分钟销毁会话，释放订阅、文件句柄、数据库连接。</li>
-</ol>
-<h3 id="3-8-优缺点"><a href="#3-8-优缺点" class="headerlink" title="3.8 优缺点"></a>3.8 优缺点</h3><p>优点：</p>
-<ul>
-<li>支持跨机器、跨网络、云端部署；可放在反向代理、负载均衡后面；</li>
-<li>天然支持标准 HTTP 鉴权、限流、日志、审计；</li>
-<li>Host 和 Server 可以独立扩缩容。</li>
-</ul>
-<p>缺点：</p>
-<ul>
-<li>架构复杂很多，需要管理 session、SSE、超时、重连；</li>
-<li>网络延迟高于本地 stdio；</li>
-<li>防火墙、代理可能截断长 SSE 连接（很多代理默认有长连接超时）；</li>
-<li>状态托管在服务端，内存、连接资源成本更高。</li>
-</ul>
-<h2 id="四、两种传输选型与网关模式"><a href="#四、两种传输选型与网关模式" class="headerlink" title="四、两种传输选型与网关模式"></a>四、两种传输选型与网关模式</h2><h3 id="4-1-选型对照表"><a href="#4-1-选型对照表" class="headerlink" title="4.1 选型对照表"></a>4.1 选型对照表</h3><table>
-<thead>
-<tr>
-<th>维度</th>
-<th>stdio</th>
-<th>Streamable HTTP</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>部署位置</td>
-<td>本机子进程</td>
-<td>内网&#x2F;云端远程</td>
-</tr>
-<tr>
-<td>鉴权</td>
-<td>不需要（本机信任）</td>
-<td>必须设计鉴权</td>
-</tr>
-<tr>
-<td>会话绑定</td>
-<td>进程绑定</td>
-<td>sessionId 绑定</td>
-</tr>
-<tr>
-<td>双向通道</td>
-<td>stdin&#x2F;stdout 流</td>
-<td>POST + SSE</td>
-</tr>
-<tr>
-<td>重连</td>
-<td>断了就销毁，重启进程</td>
-<td>支持会话重连</td>
-</tr>
-<tr>
-<td>适合场景</td>
-<td>桌面客户端、本地 IDE、单机工具</td>
-<td>企业共享 MCP 服务、云 MCP、多客户端共用</td>
-</tr>
-</tbody></table>
-<p>简单选型口诀：</p>
-<ul>
-<li>只给自己本机用 → stdio；</li>
-<li>多个用户、多台机器共享一套 MCP 能力 → Streamable HTTP；</li>
-<li>混合架构：本地 Host 通过 Streamable HTTP 接入内网中心 MCP 网关，网关再内部调用多个 stdio 本地服务。</li>
-</ul>
-<h3 id="4-2-MCP-网关模式（企业常用）"><a href="#4-2-MCP-网关模式（企业常用）" class="headerlink" title="4.2 MCP 网关模式（企业常用）"></a>4.2 MCP 网关模式（企业常用）</h3><p>企业落地经常不会让 Host 直连各个后端 MCP Server，而是加一层网关：</p>
-<ul>
-<li>Host 只对接网关（Streamable HTTP）；</li>
-<li>网关负责鉴权、路由、限流、审计；</li>
-<li>网关背后可以同时对接 stdio 本地服务、远端 HTTP MCP 服务；</li>
-<li>网关做能力聚合：把多个后端 Server 的 tools &#x2F; resources 合并，对外统一入口；</li>
-<li>网关做权限裁剪：同一个后端 Server，不同用户看到不同工具白名单。</li>
-</ul>
-<p>网关是传输层和安全层的组合，协议本身没有网关规范，属于上层工程模式。</p>
-<h2 id="五、传输层通用异常处理"><a href="#五、传输层通用异常处理" class="headerlink" title="五、传输层通用异常处理"></a>五、传输层通用异常处理</h2><p>不管哪种传输，都要处理这些共性问题：</p>
-<ol>
-<li><strong>消息超限</strong>：单条 JSON 过大，应拒绝并断开或截断，防止内存耗尽；</li>
-<li><strong>乱序、丢消息</strong>：stdio 流保序；HTTP+SSE 在代理异常场景可能丢推送，应用层可增加 sequence 序号做确认（协议层不强制）；</li>
-<li><strong>背压</strong>：Server 处理慢、Client 持续高速发消息，缓冲区堆积；实现需要背压控制，暂停读&#x2F;写流；</li>
-<li><strong>消息解析错误</strong>：一般策略是丢弃这条消息、打日志、不直接杀死整个会话；</li>
-<li><strong>通道半开</strong>：一边认为连接正常，另一边已经断开；心跳机制解决。</li>
-</ol>
-<p>限流位置：stdio 一般在进程内部做；Streamable HTTP 可以在反向代理、网关、服务端多级限流，按 token、session、用户维度。</p>
-<h2 id="六、第三篇小结与高频误区"><a href="#六、第三篇小结与高频误区" class="headerlink" title="六、第三篇小结与高频误区"></a>六、第三篇小结与高频误区</h2><h3 id="核心复盘"><a href="#核心复盘" class="headerlink" title="核心复盘"></a>核心复盘</h3><ol>
-<li>传输层只负责投递字节，不感知业务 method；协议报文可以在 stdio 和 Streamable HTTP 之间无缝迁移；</li>
-<li>stdio 依靠进程 + JSONL，stderr 隔离日志；最大坑点是 stdout 不能随便打印；会话和进程生命周期绑定；</li>
-<li>Streamable HTTP 使用 POST 上行、SSE 下行，依靠 sessionId 维持会话；鉴权复用 HTTP 体系；</li>
-<li>远程场景天然带来会话超时、重连、鉴权、代理长连接超时等工程问题。</li>
-</ol>
-<h3 id="高频误区"><a href="#高频误区" class="headerlink" title="高频误区"></a>高频误区</h3><table>
-<thead>
-<tr>
-<th>误区</th>
-<th>正解</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>POST 请求会直接返回 tool 结果</td>
-<td>POST 只是投递消息；响应、推送全部从 SSE 返回</td>
-</tr>
-<tr>
-<td>sessionId 是鉴权令牌</td>
-<td>sessionId 只是会话句柄；鉴权独立</td>
-</tr>
-<tr>
-<td>stdio 可以跨机器远程调用</td>
-<td>stdio 是本机子进程机制，不适合远程</td>
-</tr>
-<tr>
-<td>SSE 是双向通道</td>
-<td>SSE 只能下行；上行依赖独立 POST</td>
-</tr>
-<tr>
-<td>切换传输需要修改 tools&#x2F;resources 报文结构</td>
-<td>协议报文不变，只改投递方式</td>
-</tr>
-</tbody></table>
-<hr>
-<p>下一篇：《深入浅出 MCP 系列教程（四）：进阶能力》，将详解 Sampling 反向模型调用、Roots 资源沙箱、完整通知体系、错误模型与协议扩展机制。</p>
 
       
     </div>

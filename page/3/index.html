@@ -132,16 +132,16 @@
   <nav class="site-state">
       <div class="site-state-item site-state-posts">
         <a href="/archives/">
-          <span class="site-state-item-count">115</span>
+          <span class="site-state-item-count">116</span>
           <span class="site-state-item-name">posts</span>
         </a>
       </div>
       <div class="site-state-item site-state-categories">
-        <span class="site-state-item-count">2</span>
+        <span class="site-state-item-count">3</span>
         <span class="site-state-item-name">categories</span>
       </div>
       <div class="site-state-item site-state-tags">
-        <span class="site-state-item-count">59</span>
+        <span class="site-state-item-count">61</span>
         <span class="site-state-item-name">tags</span>
       </div>
   </nav>
@@ -158,6 +158,117 @@
     </div>
 
     <div class="main-inner index posts-expand">
+
+    
+
+
+<div class="post-block">
+  
+  
+
+  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
+    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2026/08/09/Algorithm-Validate-BST/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="Jack">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Jack N @ GitHub">
+      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
+    </span>
+
+    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
+      <meta itemprop="name" content=" | Jack N @ GitHub">
+      <meta itemprop="description" content="">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          <a href="/2026/08/09/Algorithm-Validate-BST/" class="post-title-link" itemprop="url">算法 - 验证二叉搜索树</a>
+        </h2>
+
+        <div class="post-meta-container">
+          <div class="post-meta">
+    <span class="post-meta-item">
+      <span class="post-meta-item-icon">
+        <i class="far fa-calendar"></i>
+      </span>
+      <span class="post-meta-item-text">Posted on</span>
+
+      <time title="Created: 2026-08-09 15:33:48" itemprop="dateCreated datePublished" datetime="2026-08-09T15:33:48+08:00">2026-08-09</time>
+    </span>
+
+  
+</div>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+          <h1 id="1-题目"><a href="#1-题目" class="headerlink" title="1. 题目"></a>1. 题目</h1><p>给你一个二叉树的根节点 <code>root</code>，判断其是否是一个有效的二叉搜索树（BST）。</p>
+<p>有效 BST 定义：</p>
+<ul>
+<li>节点的左子树只包含<strong>小于</strong>当前节点的数。</li>
+<li>节点的右子树只包含<strong>大于</strong>当前节点的数。</li>
+<li>所有左子树和右子树自身必须也是二叉搜索树。</li>
+</ul>
+<p>示例:</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">输入: root = [5,1,4,null,null,3,6]</span><br><span class="line">        5</span><br><span class="line">       / \</span><br><span class="line">      1   4</span><br><span class="line">         / \</span><br><span class="line">        3   6</span><br><span class="line">输出: false</span><br><span class="line">解释: 根节点 5 的右子树里出现 3（&lt; 5），违反 BST 定义。</span><br></pre></td></tr></table></figure>
+
+<h1 id="2-解题思路"><a href="#2-解题思路" class="headerlink" title="2. 解题思路"></a>2. 解题思路</h1><h2 id="2-1-常见错误：只比较父子"><a href="#2-1-常见错误：只比较父子" class="headerlink" title="2.1 常见错误：只比较父子"></a>2.1 常见错误：只比较父子</h2><p>只判断「左子 &lt; 父 &lt; 右子」是不够的——如上图，节点 3 是其父 4 的合法左子，但它位于根 5 的右子树中，必须 &gt; 5。<strong>约束是从根一路传递下来的区间。</strong></p>
+<h2 id="2-2-上下界递归（正确）"><a href="#2-2-上下界递归（正确）" class="headerlink" title="2.2 上下界递归（正确）"></a>2.2 上下界递归（正确）</h2><p>给每个节点维护一个开区间 <code>(min, max)</code>：</p>
+<ul>
+<li><p>根的区间是 <code>(-∞, +∞)</code>。</p>
+</li>
+<li><p>走向左孩子：上界收紧为父节点值 → <code>(min, node.val)</code>。</p>
+</li>
+<li><p>走向右孩子：下界收紧为父节点值 → <code>(node.val, max)</code>。</p>
+</li>
+<li><p>节点值必须严格落在自己区间内，否则非法。</p>
+</li>
+<li><p>时间复杂度：O(n)，空间复杂度：O(h)。</p>
+</li>
+</ul>
+<h2 id="2-3-中序遍历递增"><a href="#2-3-中序遍历递增" class="headerlink" title="2.3 中序遍历递增"></a>2.3 中序遍历递增</h2><p>BST 的<strong>中序遍历结果严格递增</strong>。迭代中序遍历，比较当前值与前驱值 <code>prev</code>，若 <code>val &lt;= prev</code> 则非法。用 <code>prev</code> 记录上一个访问值即可，天然利用「左→根→右」顺序。</p>
+<ul>
+<li>时间复杂度：O(n)，空间复杂度：O(h)。</li>
+</ul>
+<h1 id="3-TypeScript-实现"><a href="#3-TypeScript-实现" class="headerlink" title="3. TypeScript 实现"></a>3. TypeScript 实现</h1><p>树节点定义：</p>
+<figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">class</span> <span class="title class_">TreeNode</span> &#123;</span><br><span class="line">    <span class="attr">val</span>: <span class="built_in">number</span>;</span><br><span class="line">    <span class="attr">left</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span>;</span><br><span class="line">    <span class="attr">right</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span>;</span><br><span class="line">    <span class="title function_">constructor</span>(<span class="params">val = <span class="number">0</span></span>) &#123;</span><br><span class="line">        <span class="variable language_">this</span>.<span class="property">val</span> = val;</span><br><span class="line">        <span class="variable language_">this</span>.<span class="property">left</span> = <span class="variable language_">this</span>.<span class="property">right</span> = <span class="literal">null</span>;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h2 id="3-1-上下界递归"><a href="#3-1-上下界递归" class="headerlink" title="3.1 上下界递归"></a>3.1 上下界递归</h2><figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">function</span> <span class="title function_">isValidBST</span>(<span class="params"><span class="attr">root</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span></span>): <span class="built_in">boolean</span> &#123;</span><br><span class="line">    <span class="keyword">const</span> check = (<span class="attr">node</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span>, <span class="attr">min</span>: <span class="built_in">number</span>, <span class="attr">max</span>: <span class="built_in">number</span>): <span class="function"><span class="params">boolean</span> =&gt;</span> &#123;</span><br><span class="line">        <span class="keyword">if</span> (!node) <span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">        <span class="keyword">if</span> (node.<span class="property">val</span> &lt;= min || node.<span class="property">val</span> &gt;= max) <span class="keyword">return</span> <span class="literal">false</span>;</span><br><span class="line">        <span class="keyword">return</span> (</span><br><span class="line">            <span class="title function_">check</span>(node.<span class="property">left</span>, min, node.<span class="property">val</span>) &amp;&amp;</span><br><span class="line">            <span class="title function_">check</span>(node.<span class="property">right</span>, node.<span class="property">val</span>, max)</span><br><span class="line">        );</span><br><span class="line">    &#125;;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> <span class="title function_">check</span>(root, -<span class="title class_">Infinity</span>, <span class="title class_">Infinity</span>);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h2 id="3-2-中序遍历（迭代）"><a href="#3-2-中序遍历（迭代）" class="headerlink" title="3.2 中序遍历（迭代）"></a>3.2 中序遍历（迭代）</h2><figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">function</span> <span class="title function_">isValidBSTInorder</span>(<span class="params"><span class="attr">root</span>: <span class="title class_">TreeNode</span> | <span class="literal">null</span></span>): <span class="built_in">boolean</span> &#123;</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">stack</span>: <span class="title class_">TreeNode</span>[] = [];</span><br><span class="line">    <span class="keyword">let</span> cur = root;</span><br><span class="line">    <span class="keyword">let</span> prev = -<span class="title class_">Infinity</span>;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">while</span> (cur || stack.<span class="property">length</span>) &#123;</span><br><span class="line">        <span class="keyword">while</span> (cur) &#123;</span><br><span class="line">            stack.<span class="title function_">push</span>(cur);</span><br><span class="line">            cur = cur.<span class="property">left</span>;         <span class="comment">// 一路向左</span></span><br><span class="line">        &#125;</span><br><span class="line">        cur = stack.<span class="title function_">pop</span>()!;</span><br><span class="line">        <span class="keyword">if</span> (cur.<span class="property">val</span> &lt;= prev) <span class="keyword">return</span> <span class="literal">false</span>; <span class="comment">// 非严格递增</span></span><br><span class="line">        prev = cur.<span class="property">val</span>;</span><br><span class="line">        cur = cur.<span class="property">right</span>;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> <span class="literal">true</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<h1 id="4-面试延伸"><a href="#4-面试延伸" class="headerlink" title="4. 面试延伸"></a>4. 面试延伸</h1><ul>
+<li><strong>为什么用严格 <code>&lt;</code>、<code>&gt;</code>（而非 <code>&lt;=</code>）</strong>：BST 定义里子树值必须严格小于&#x2F;大于，相等也算非法；用 <code>Infinity</code> 做初始边界可避免「节点值恰好等于 INT_MIN&#x2F;INT_MAX」的坑（用 <code>null</code> 表示无边界更稳妥）。</li>
+<li><strong>传递区间 vs 传递父指针</strong>：区间法最直观；中序法把「树问题」转成「有序序列问题」是常用思维。</li>
+<li>关联题：BST 第 k 小、把有序数组转 BST、LCA of BST 都依赖「中序有序」或「值域可二分」性质。</li>
+</ul>
+<blockquote>
+<p>难度：中等 | LeetCode 98 | BST 性质 &#x2F; 遍历</p>
+</blockquote>
+
+      
+    </div>
+
+    
+    
+    
+
+    <footer class="post-footer">
+        <div class="post-eof"></div>
+      
+    </footer>
+  </article>
+</div>
+
+
+
 
     
 
@@ -1044,101 +1155,6 @@
 </ul>
 <blockquote>
 <p>难度：中等 | LeetCode 199 | BFS&#x2F;DFS 层序思想</p>
-</blockquote>
-
-      
-    </div>
-
-    
-    
-    
-
-    <footer class="post-footer">
-        <div class="post-eof"></div>
-      
-    </footer>
-  </article>
-</div>
-
-
-
-
-    
-
-
-<div class="post-block">
-  
-  
-
-  <article itemscope itemtype="http://schema.org/Article" class="post-content" lang="">
-    <link itemprop="mainEntityOfPage" href="https://jackniu81.github.io/2025/10/11/Algorithm-Permutations/">
-
-    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
-      <meta itemprop="image" content="/images/avatar.gif">
-      <meta itemprop="name" content="Jack">
-    </span>
-
-    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
-      <meta itemprop="name" content="Jack N @ GitHub">
-      <meta itemprop="description" content="Full stack AI Engineer, focus on: React/Vue, Node.js and .Net">
-    </span>
-
-    <span hidden itemprop="post" itemscope itemtype="http://schema.org/CreativeWork">
-      <meta itemprop="name" content=" | Jack N @ GitHub">
-      <meta itemprop="description" content="">
-    </span>
-      <header class="post-header">
-        <h2 class="post-title" itemprop="name headline">
-          <a href="/2025/10/11/Algorithm-Permutations/" class="post-title-link" itemprop="url">算法 - 全排列（Permutations）</a>
-        </h2>
-
-        <div class="post-meta-container">
-          <div class="post-meta">
-    <span class="post-meta-item">
-      <span class="post-meta-item-icon">
-        <i class="far fa-calendar"></i>
-      </span>
-      <span class="post-meta-item-text">Posted on</span>
-
-      <time title="Created: 2025-10-11 09:18:40" itemprop="dateCreated datePublished" datetime="2025-10-11T09:18:40+08:00">2025-10-11</time>
-    </span>
-
-  
-</div>
-
-        </div>
-      </header>
-
-    
-    
-    
-    <div class="post-body" itemprop="articleBody">
-          <h1 id="1-题目"><a href="#1-题目" class="headerlink" title="1. 题目"></a>1. 题目</h1><p>给定一个没有重复数字的数组 <code>nums</code>，返回其所有可能的全排列。可以按任意顺序返回答案。</p>
-<p>示例:</p>
-<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">输入: nums = [1,2,3]</span><br><span class="line">输出: [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]</span><br></pre></td></tr></table></figure>
-
-<h1 id="2-解题思路"><a href="#2-解题思路" class="headerlink" title="2. 解题思路"></a>2. 解题思路</h1><p>排列与组合&#x2F;子集的最大区别：<strong>顺序有关，每层都要从头开始选</strong>。</p>
-<h2 id="2-1-回溯-used-标记"><a href="#2-1-回溯-used-标记" class="headerlink" title="2.1 回溯 + used 标记"></a>2.1 回溯 + used 标记</h2><ul>
-<li>每一层递归都遍历整个数组，用 <code>used[i]</code> 记录 <code>nums[i]</code> 是否已在当前路径中。</li>
-<li>选中一个数就 <code>path.push</code> + <code>used[i] = true</code>，递归进入下一层；返回后撤销（<code>pop</code> + <code>used[i] = false</code>）。</li>
-<li>当 <code>path.length === nums.length</code> 时到达叶子节点，收集一个完整排列。</li>
-</ul>
-<p>排列数 n!，故：</p>
-<ul>
-<li>时间复杂度：O(n·n!)，空间复杂度：O(n)。</li>
-</ul>
-<h2 id="2-2-交换法（原地生成，省空间）"><a href="#2-2-交换法（原地生成，省空间）" class="headerlink" title="2.2 交换法（原地生成，省空间）"></a>2.2 交换法（原地生成，省空间）</h2><p>在 index 位置，依次把后面的元素换到前面，递归处理 index+1。优点是不需要额外 <code>used</code> 数组，但顺序不保证字典序。</p>
-<h1 id="3-TypeScript-实现"><a href="#3-TypeScript-实现" class="headerlink" title="3. TypeScript 实现"></a>3. TypeScript 实现</h1><h2 id="3-1-回溯-used"><a href="#3-1-回溯-used" class="headerlink" title="3.1 回溯 + used"></a>3.1 回溯 + used</h2><figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">function</span> <span class="title function_">permute</span>(<span class="params"><span class="attr">nums</span>: <span class="built_in">number</span>[]</span>): <span class="built_in">number</span>[][] &#123;</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">res</span>: <span class="built_in">number</span>[][] = [];</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">path</span>: <span class="built_in">number</span>[] = [];</span><br><span class="line">    <span class="keyword">const</span> used = <span class="keyword">new</span> <span class="title class_">Array</span>&lt;<span class="built_in">boolean</span>&gt;(nums.<span class="property">length</span>).<span class="title function_">fill</span>(<span class="literal">false</span>);</span><br><span class="line"></span><br><span class="line">    <span class="keyword">const</span> <span class="title function_">backtrack</span> = (<span class="params"></span>) =&gt; &#123;</span><br><span class="line">        <span class="keyword">if</span> (path.<span class="property">length</span> === nums.<span class="property">length</span>) &#123;</span><br><span class="line">            res.<span class="title function_">push</span>([...path]);   <span class="comment">// 到达叶子才收集</span></span><br><span class="line">            <span class="keyword">return</span>;</span><br><span class="line">        &#125;</span><br><span class="line"></span><br><span class="line">        <span class="keyword">for</span> (<span class="keyword">let</span> i = <span class="number">0</span>; i &lt; nums.<span class="property">length</span>; i++) &#123;</span><br><span class="line">            <span class="keyword">if</span> (used[i]) <span class="keyword">continue</span>; <span class="comment">// 同一条路径不能重复用同一个元素</span></span><br><span class="line">            used[i] = <span class="literal">true</span>;</span><br><span class="line">            path.<span class="title function_">push</span>(nums[i]);</span><br><span class="line"></span><br><span class="line">            <span class="title function_">backtrack</span>();</span><br><span class="line"></span><br><span class="line">            path.<span class="title function_">pop</span>();</span><br><span class="line">            used[i] = <span class="literal">false</span>;       <span class="comment">// 撤销选择</span></span><br><span class="line">        &#125;</span><br><span class="line">    &#125;;</span><br><span class="line"></span><br><span class="line">    <span class="title function_">backtrack</span>();</span><br><span class="line">    <span class="keyword">return</span> res;</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="variable language_">console</span>.<span class="title function_">log</span>(<span class="title function_">permute</span>([<span class="number">1</span>, <span class="number">2</span>, <span class="number">3</span>]));</span><br></pre></td></tr></table></figure>
-
-<h2 id="3-2-交换法（原地）"><a href="#3-2-交换法（原地）" class="headerlink" title="3.2 交换法（原地）"></a>3.2 交换法（原地）</h2><figure class="highlight typescript"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">function</span> <span class="title function_">permuteSwap</span>(<span class="params"><span class="attr">nums</span>: <span class="built_in">number</span>[]</span>): <span class="built_in">number</span>[][] &#123;</span><br><span class="line">    <span class="keyword">const</span> <span class="attr">res</span>: <span class="built_in">number</span>[][] = [];</span><br><span class="line"></span><br><span class="line">    <span class="keyword">const</span> <span class="title function_">dfs</span> = (<span class="params"><span class="attr">first</span>: <span class="built_in">number</span></span>) =&gt; &#123;</span><br><span class="line">        <span class="keyword">if</span> (first === nums.<span class="property">length</span>) &#123;</span><br><span class="line">            res.<span class="title function_">push</span>([...nums]);</span><br><span class="line">            <span class="keyword">return</span>;</span><br><span class="line">        &#125;</span><br><span class="line">        <span class="keyword">for</span> (<span class="keyword">let</span> i = first; i &lt; nums.<span class="property">length</span>; i++) &#123;</span><br><span class="line">            [nums[first], nums[i]] = [nums[i], nums[first]];</span><br><span class="line">            <span class="title function_">dfs</span>(first + <span class="number">1</span>);</span><br><span class="line">            [nums[first], nums[i]] = [nums[i], nums[first]]; <span class="comment">// 回溯</span></span><br><span class="line">        &#125;</span><br><span class="line">    &#125;;</span><br><span class="line"></span><br><span class="line">    <span class="title function_">dfs</span>(<span class="number">0</span>);</span><br><span class="line">    <span class="keyword">return</span> res;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
-
-<h1 id="4-面试延伸"><a href="#4-面试延伸" class="headerlink" title="4. 面试延伸"></a>4. 面试延伸</h1><ul>
-<li><strong>变体：Permutations II（含重复数字）</strong>：先排序，同层去重 <code>if (i &gt; 0 &amp;&amp; nums[i] === nums[i-1] &amp;&amp; !used[i-1]) continue;</code>——前一个相同值未被使用时跳过，保证相同元素只按固定相对顺序出现一次。</li>
-<li><strong>子集 vs 组合 vs 排列</strong> 的递归起点：子集&#x2F;组合用 <code>start</code>（不回头），排列每层从 0 开始（靠 <code>used</code> 去重）。这是最容易混的考点。</li>
-<li>JS 中 <code>path.push(...)</code> 传引用会污染结果，务必 <code>[...path]</code> 或 <code>path.slice()</code> 拷贝。</li>
-</ul>
-<blockquote>
-<p>难度：中等 | LeetCode 46 | 回溯法核心题</p>
 </blockquote>
 
       
